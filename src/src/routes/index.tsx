@@ -62,6 +62,9 @@ function UptimeAppPage() {
   const [kpi, setKpi] = useState<MonitorKpi>(EMPTY_KPI)
   const [unresolvedCount, setUnresolvedCount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [visitedIncidents, setVisitedIncidents] = useState(false)
+  const [visitedStatusAlerts, setVisitedStatusAlerts] = useState(false)
   const [probingId, setProbingId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -135,6 +138,11 @@ function UptimeAppPage() {
     }
   }, [hostStatus])
 
+  useEffect(() => {
+    if (tab === 'incidents') setVisitedIncidents(true)
+    if (tab === 'status_alerts') setVisitedStatusAlerts(true)
+  }, [tab])
+
   const loadMonitors = useCallback(async () => {
     setLoading(true)
     try {
@@ -152,6 +160,7 @@ function UptimeAppPage() {
       await showToast('error', (err as Error).message)
     } finally {
       setLoading(false)
+      setHasLoaded(true)
     }
   }, [statusFilter, typeFilter, groupFilter, keyword])
 
@@ -327,15 +336,16 @@ function UptimeAppPage() {
 
       {/* 主滚动容器 */}
       <main className="up-safe-bottom flex-1 overflow-y-auto px-4 py-4 md:px-6">
-        {tab === 'monitors' && (
-          <div className="space-y-4">
-            {/* 4 张 KPI 卡片 */}
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+        <div className={tab === 'monitors' ? 'space-y-4' : 'hidden'}>
+          {/* 4 张 KPI 卡片 */}
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
                 className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
-                  statusFilter === 'all' ? 'ring-1 ring-[var(--separator)]' : ''
+                  statusFilter === 'all'
+                    ? 'ring-1 ring-inset ring-[var(--separator)]'
+                    : ''
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -356,7 +366,9 @@ function UptimeAppPage() {
                   setStatusFilter(statusFilter === 'up' ? 'all' : 'up')
                 }
                 className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
-                  statusFilter === 'up' ? 'ring-2 ring-[var(--brand)]' : ''
+                  statusFilter === 'up'
+                    ? 'ring-2 ring-inset ring-[var(--brand)]'
+                    : ''
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -379,7 +391,9 @@ function UptimeAppPage() {
                   setStatusFilter(statusFilter === 'down' ? 'all' : 'down')
                 }
                 className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
-                  statusFilter === 'down' ? 'ring-2 ring-[var(--danger)]' : ''
+                  statusFilter === 'down'
+                    ? 'ring-2 ring-inset ring-[var(--danger)]'
+                    : ''
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -523,7 +537,7 @@ function UptimeAppPage() {
             </div>
 
             {/* 监控列表（宽屏紧凑行 / 窄屏色块卡片，零横向溢出） */}
-            {loading ? (
+            {!hasLoaded && loading ? (
               <div className="space-y-2.5">
                 {[1, 2, 3, 4].map((k) => (
                   <div
@@ -642,24 +656,32 @@ function UptimeAppPage() {
                 ))}
               </div>
             )}
+        </div>
+
+        {(visitedIncidents || tab === 'incidents') && (
+          <div className={tab === 'incidents' ? '' : 'hidden'}>
+            <IncidentsView
+              active={tab === 'incidents'}
+              monitors={monitors}
+              isAdmin={isAdmin}
+              selectedIncidentId={selectedIncidentId}
+              createOpen={incidentCreateOpen}
+              onSelectIncident={setSelectedIncidentId}
+              onCloseCreate={() => setIncidentCreateOpen(false)}
+              onOpenCreate={() => setIncidentCreateOpen(true)}
+              onUnresolvedChange={setUnresolvedCount}
+            />
           </div>
         )}
 
-        {tab === 'incidents' && (
-          <IncidentsView
-            monitors={monitors}
-            isAdmin={isAdmin}
-            selectedIncidentId={selectedIncidentId}
-            createOpen={incidentCreateOpen}
-            onSelectIncident={setSelectedIncidentId}
-            onCloseCreate={() => setIncidentCreateOpen(false)}
-            onOpenCreate={() => setIncidentCreateOpen(true)}
-            onUnresolvedChange={setUnresolvedCount}
-          />
-        )}
-
-        {tab === 'status_alerts' && (
-          <StatusAlertsView isAdmin={isAdmin} availableGroups={groups} />
+        {(visitedStatusAlerts || tab === 'status_alerts') && (
+          <div className={tab === 'status_alerts' ? '' : 'hidden'}>
+            <StatusAlertsView
+              active={tab === 'status_alerts'}
+              isAdmin={isAdmin}
+              availableGroups={groups}
+            />
+          </div>
         )}
       </main>
 
@@ -670,7 +692,6 @@ function UptimeAppPage() {
         existingGroups={groups}
         onClose={() => {
           setMonitorModalOpen(false)
-          setEditingMonitor(null)
         }}
         onSaved={triggerRefresh}
       />

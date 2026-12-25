@@ -41,6 +41,7 @@ import type {
 } from '#/lib/types'
 
 interface IncidentsViewProps {
+  active?: boolean
   monitors: Array<Monitor>
   isAdmin: boolean
   selectedIncidentId: string | null
@@ -52,6 +53,7 @@ interface IncidentsViewProps {
 }
 
 export function IncidentsView({
+  active = true,
   monitors,
   isAdmin,
   selectedIncidentId,
@@ -64,6 +66,7 @@ export function IncidentsView({
   const { t } = useLocale()
   const [incidents, setIncidents] = useState<Array<Incident>>([])
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
   const [kindFilter, setKindFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
 
@@ -80,12 +83,14 @@ export function IncidentsView({
       await showToast('error', (err as Error).message)
     } finally {
       setLoading(false)
+      setHasLoaded(true)
     }
   }, [kindFilter, statusFilter, onUnresolvedChange])
 
   useEffect(() => {
+    if (!active) return
     void load()
-  }, [load])
+  }, [active, load])
 
   const selectedIncident =
     incidents.find((i) => i.id === selectedIncidentId) ?? null
@@ -134,7 +139,7 @@ export function IncidentsView({
       </div>
 
       {/* 列表 */}
-      {loading ? (
+      {!hasLoaded && loading ? (
         <div className="space-y-2.5">
           {[1, 2, 3].map((k) => (
             <div
@@ -490,6 +495,9 @@ function IncidentDetailDrawer({
   const { rendered, state } = useAnimatedPresence(open, 200)
   useBackLayer(open, onClose)
 
+  const [cachedIncident, setCachedIncident] = useState<Incident | null>(
+    incident,
+  )
   const [nextStatus, setNextStatus] = useState<IncidentStatus>('identified')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -501,6 +509,7 @@ function IncidentDetailDrawer({
 
   useEffect(() => {
     if (!incident) return
+    setCachedIncident(incident)
     if (incident.kind === 'maintenance') {
       setNextStatus(
         incident.status === 'scheduled' ? 'in_progress' : 'completed',
@@ -517,8 +526,9 @@ function IncidentDetailDrawer({
     setMessage('')
   }, [incident])
 
-  if (!rendered || !incident) return null
-  const current = incident
+  const resolved = incident ?? cachedIncident
+  if (!rendered || !resolved) return null
+  const current = resolved
 
   async function handlePostUpdate(e: React.FormEvent) {
     e.preventDefault()

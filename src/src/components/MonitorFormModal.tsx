@@ -63,10 +63,12 @@ export function MonitorFormModal({
   const [intervalSec, setIntervalSec] = useState('60')
   const [timeoutMs, setTimeoutMs] = useState('5000')
   const [retryThreshold, setRetryThreshold] = useState('2')
+  const [isEditingMode, setIsEditingMode] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    setIsEditingMode(Boolean(editing))
     if (editing) {
       setName(editing.name)
       setGroupName(editing.groupName)
@@ -174,7 +176,7 @@ export function MonitorFormModal({
       >
         <div className="flex items-center justify-between border-b border-[var(--separator)] px-5 py-3.5">
           <h2 className="text-[15px] font-semibold text-[var(--text)]">
-            {editing ? '编辑监控项' : t('newMonitor')}
+            {isEditingMode ? '编辑监控项' : t('newMonitor')}
           </h2>
           <button
             type="button"

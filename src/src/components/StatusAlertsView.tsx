@@ -44,6 +44,7 @@ import { useAnimatedPresence } from '#/lib/use-animated-presence'
 import type { AlertSettings, StatusPageConfig } from '#/lib/types'
 
 interface Props {
+  active?: boolean
   isAdmin: boolean
   availableGroups: Array<string>
 }
@@ -57,11 +58,16 @@ function defaultRange() {
   }
 }
 
-export function StatusAlertsView({ isAdmin, availableGroups }: Props) {
+export function StatusAlertsView({
+  active = true,
+  isAdmin,
+  availableGroups,
+}: Props) {
   const { t } = useLocale()
   const [pages, setPages] = useState<Array<StatusPageConfig>>([])
   const [settings, setSettings] = useState<AlertSettings | null>(null)
   const [loading, setLoading] = useState(true)
+  const [hasLoaded, setHasLoaded] = useState(false)
 
   // Embed preview options
   const [embedHideHeader, setEmbedHideHeader] = useState(false)
@@ -95,12 +101,14 @@ export function StatusAlertsView({ isAdmin, availableGroups }: Props) {
       await showToast('error', (err as Error).message)
     } finally {
       setLoading(false)
+      setHasLoaded(true)
     }
   }, [])
 
   useEffect(() => {
+    if (!active) return
     void loadAll()
-  }, [loadAll])
+  }, [active, loadAll])
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://dootask'
@@ -193,7 +201,7 @@ export function StatusAlertsView({ isAdmin, availableGroups }: Props) {
     }
   }
 
-  if (loading) {
+  if (!hasLoaded && loading) {
     return (
       <div className="space-y-4">
         <div className="h-44 animate-pulse rounded-2xl bg-[var(--block)]" />
@@ -699,11 +707,13 @@ function StatusPageModal({
   const [groups, setGroups] = useState<Array<string>>([])
   const [showIncidents, setShowIncidents] = useState(true)
   const [published, setPublished] = useState(true)
+  const [isEditingMode, setIsEditingMode] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    setIsEditingMode(Boolean(editing))
     if (editing) {
       setSlug(editing.slug)
       setTitle(editing.title)
@@ -810,7 +820,7 @@ function StatusPageModal({
       >
         <div className="flex items-center justify-between border-b border-[var(--separator)] px-5 py-3.5">
           <h2 className="text-[15px] font-semibold text-[var(--text)]">
-            {editing ? '编辑公开状态页' : t('newStatusPage')}
+            {isEditingMode ? '编辑公开状态页' : t('newStatusPage')}
           </h2>
           <button
             type="button"
@@ -932,7 +942,7 @@ function StatusPageModal({
                       onClick={() => toggleGroup(g)}
                       className={`h-7 rounded-full px-3 text-xs font-medium transition ${
                         active
-                          ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-[var(--brand)]'
+                          ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-inset ring-[var(--brand)]'
                           : 'bg-[var(--fill)] text-[var(--text-2)]'
                       }`}
                     >
