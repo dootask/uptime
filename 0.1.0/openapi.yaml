@@ -5,7 +5,8 @@ info:
   description: >-
     DooTask「服务巡检与状态页（uptime）」插件接口规范，供 `doo app call` 与产品内 AI 助手调用。
 
-    鉴权说明：内部接口使用 `Authorization: Bearer <appToken>`，公开状态页与心跳上报走 `/api/public/*`。
+    架构：100% MoonBit 1.0 Native 单二进制后端（含 OpenSSL TLS 证书检测 C FFI + SQLite WAL）+ React 19 Vite SPA 前端。
+    鉴权说明：内部接口使用 `Authorization: Bearer <appToken>`，公开状态页、Logo 与心跳上报走 `/api/public/*`，60s 一次性下载走 `/api/downloads/*`。
 
 servers:
   - url: http://uptime:3000
@@ -15,15 +16,24 @@ tags:
   - name: identity
     description: 当前用户身份与健康检查
   - name: monitors
-    description: 监控项管理与立即探测
+    description: 监控项管理、立即探测与 Heartbeat 推入
   - name: incidents
     description: 故障事件与计划维护通告
   - name: status-pages
     description: 公开状态页与告警策略配置
   - name: exports
-    description: 月度 SLA Excel 报表导出
+    description: 月度 SLA Excel (.xlsx) / CSV 报表导出与一次性短链
 
 paths:
+  /apps/uptime/api/health:
+    get:
+      operationId: health-check
+      summary: 服务健康检查（免登录）
+      tags: [identity]
+      responses:
+        "200":
+          description: 服务健康状态与 MoonBit Native 引擎版本
+
   /apps/uptime/api/me:
     get:
       operationId: whoami
@@ -142,7 +152,7 @@ paths:
   /apps/uptime/api/monitors/{id}/probe:
     post:
       operationId: probe-monitor
-      summary: 手动触发立即探测
+      summary: 手动触发立即探测（含 OpenSSL HTTPS 证书剩余天数检测）
       tags: [monitors]
       parameters:
         - name: id
@@ -153,6 +163,47 @@ paths:
       responses:
         "200":
           description: 探测结果与更新后的监控项
+
+  /apps/uptime/api/public/heartbeat/{token}:
+    get:
+      operationId: push-heartbeat-get
+      summary: Heartbeat 心跳推入上报（免登录 GET，同时兼容 /api/public/push/{token}）
+      tags: [monitors]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [up, degraded, down]
+        - name: ping
+          in: query
+          schema:
+            type: integer
+        - name: msg
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 心跳记录成功并触发超时故障自动恢复
+    post:
+      operationId: push-heartbeat-post
+      summary: Heartbeat 心跳推入上报（免登录 POST，同时兼容 /api/public/push/{token}）
+      tags: [monitors]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 心跳记录成功并触发超时故障自动恢复
 
   /apps/uptime/api/incidents:
     get:
@@ -245,10 +296,51 @@ paths:
         "200":
           description: 发送结果
 
+  /apps/uptime/api/exports:
+    post:
+      operationId: create-export-shortlink
+      summary: 提交前端 SheetJS 生成的 Base64 Excel (.xlsx) 文件换取 60 秒一次性下载短链
+      tags: [exports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, contentBase64]
+              properties:
+                filename:
+                  type: string
+                contentBase64:
+                  type: string
+                mime:
+                  type: string
+      responses:
+        "200":
+          description: 60 秒一次性短链下载信息（二次 GET 返回 404）
+
+  /apps/uptime/api/exports/sla-data:
+    get:
+      operationId: get-sla-export-data
+      summary: 获取指定日期区间内的 SLA 汇总与故障事件明细（供前端 SheetJS 构造双工作表 .xlsx）
+      tags: [exports]
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: SLA 汇总与故障明细 JSON
+
   /apps/uptime/api/exports/sla:
     post:
       operationId: export-sla-report
-      summary: 生成月度 SLA 可用率 Excel (.xlsx) 或 CSV 报表短时下载链接
+      summary: 生成月度 SLA 可用率 CSV 或 Base64 Excel (.xlsx) 报表 60 秒一次性短时下载链接
       tags: [exports]
       requestBody:
         required: false
@@ -263,7 +355,9 @@ paths:
                   type: string
                 format:
                   type: string
-                  enum: [xlsx, csv]
+                  enum: [xlsx, csv, json]
+                contentBase64:
+                  type: string
       responses:
         "200":
           description: 60 秒一次性短链下载信息
