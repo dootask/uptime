@@ -1,9 +1,6 @@
-# Changelog
+## Added
 
-## 0.1.0
-
-- Initial release of DooTask Service Uptime & Status Page (`uptime`) plugin.
-- Added HTTP/HTTPS (with SSL expiry detection), TCP, DNS, and Heartbeat push monitoring with debounce retry threshold and SSRF metadata protection.
-- Added automated incident creation & MTTR calculation, manual incident/maintenance announcements with timeline updates, and DooTask bot / optional `oncall` / `addTask` / menu badge integration.
-- Added unauthenticated public 90-day SLA status page (`/apps/uptime/s/<slug>`) with `?embed=1` iframe mode and custom PNG/JPG/WebP/GIF branding logo.
-- Added monthly SLA Excel (`.xlsx`) dual-worksheet export via 60-second short-lived download links.
+- Initial release of Service Uptime & Status Page with HTTP/HTTPS (including SSL certificate expiry tracking), TCP port, DNS, and Heartbeat push monitoring, failure retry thresholds, and metadata SSRF protection.
+- Automated incident detection and recovery duration (MTTR) tracking, manual incident and planned maintenance announcements with timeline updates, and menu badge synchronization for unresolved incidents.
+- DooTask bot alert cards for downtime, recovery, and SSL expiry milestones (30/14/7 days), optional integration with On-Call responders, and one-click incident task creation.
+- Login-free public 90-day SLA status page with custom branding logo, website iframe embed support, and monthly dual-sheet Excel (`.xlsx`) SLA report export.
