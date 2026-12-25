@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+*.tar.gz
+plugin.tar.gz
+src/node_modules
+src/.output
+src/.nitro
+src/.tanstack
+src/dist
+src/data
+*.db
+*.db-wal
+*.db-shm
