@@ -1,7 +1,13 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
-import { openUserCardSafe } from '#/lib/dootask'
+import { useEffect, useState } from 'react'
+import { ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import {
+  hydrateUserProfile,
+  normalizeHostAvatar,
+  openUserCardSafe,
+} from '#/lib/dootask'
 import { useLocale } from '#/lib/i18n'
 import type {
+  GroupLite,
   HeartbeatBar,
   IncidentSeverity,
   IncidentStatus,
@@ -295,6 +301,19 @@ export function SeverityPill({ severity }: { severity: IncidentSeverity }) {
   )
 }
 
+const AVATAR_TONES = [
+  'bg-[#e8f5e2] text-[#2f7518] dark:bg-[#243d1c] dark:text-[#9ad682]',
+  'bg-[#e6f0fc] text-[#1c6bd5] dark:bg-[#1c2f4a] dark:text-[#6aa6f5]',
+  'bg-[#fef3dc] text-[#a05e00] dark:bg-[#423015] dark:text-[#ffb340]',
+  'bg-[#fde8e8] text-[#d12c32] dark:bg-[#472022] dark:text-[#ff7a72]',
+  'bg-[#efe8fc] text-[#6d3bd1] dark:bg-[#31234a] dark:text-[#b597f6]',
+]
+
+function avatarToneClass(userid: number): string {
+  const idx = Math.abs(userid || 0) % AVATAR_TONES.length
+  return AVATAR_TONES[idx]
+}
+
 export function UserChip({
   user,
   onRemove,
@@ -302,31 +321,92 @@ export function UserChip({
   user: UserLite
   onRemove?: () => void
 }) {
+  const [hydrated, setHydrated] = useState<UserLite | null>(null)
+  const [imgFailed, setImgFailed] = useState(false)
+
+  const initialAvatar = normalizeHostAvatar(user.avatar)
+  const needsHydrate =
+    user.userid > 0 &&
+    (!initialAvatar || !user.nickname || user.nickname === `用户#${user.userid}`)
+
+  useEffect(() => {
+    setImgFailed(false)
+  }, [user.userid, user.avatar, hydrated?.avatar])
+
+  useEffect(() => {
+    if (!needsHydrate) return
+    let cancelled = false
+    void hydrateUserProfile(user.userid).then((profile) => {
+      if (!cancelled && profile) {
+        setHydrated(profile)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [needsHydrate, user.userid])
+
+  const displayName =
+    hydrated?.nickname && (!user.nickname || user.nickname === `用户#${user.userid}`)
+      ? hydrated.nickname
+      : user.nickname || hydrated?.nickname || `用户#${user.userid}`
+  const avatarSrc = initialAvatar || normalizeHostAvatar(hydrated?.avatar)
+
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill)] py-0.5 pr-2 pl-1 text-xs text-[var(--text)]">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-[var(--fill)] py-0.5 pr-2 pl-1 text-xs text-[var(--text)]">
       <button
         type="button"
         onClick={() => void openUserCardSafe(user.userid)}
-        className="inline-flex items-center gap-1.5 text-left hover:underline"
+        className="inline-flex min-w-0 items-center gap-1.5 text-left hover:underline"
       >
-        {user.avatar ? (
+        {avatarSrc && !imgFailed ? (
           <img
-            src={user.avatar}
-            alt={user.nickname}
-            className="h-5 w-5 rounded-full object-cover"
+            src={avatarSrc}
+            alt={displayName}
+            onError={() => setImgFailed(true)}
+            className="h-5 w-5 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[10px] font-semibold text-[var(--primary-text)]">
-            {user.nickname.slice(0, 1).toUpperCase()}
+          <span
+            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${avatarToneClass(user.userid)}`}
+          >
+            {displayName.slice(0, 1).toUpperCase()}
           </span>
         )}
-        <span className="max-w-[120px] truncate">{user.nickname}</span>
+        <span className="max-w-[120px] truncate">{displayName}</span>
       </button>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
-          className="ml-0.5 text-[var(--text-3)] hover:text-[var(--danger-text)]"
+          className="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-3)] hover:bg-[var(--fill-hover)] hover:text-[var(--danger-text)]"
+          aria-label="Remove"
+        >
+          ×
+        </button>
+      )}
+    </span>
+  )
+}
+
+export function GroupChip({
+  group,
+  onRemove,
+}: {
+  group: GroupLite
+  onRemove?: () => void
+}) {
+  return (
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-[var(--fill)] py-0.5 pr-2 pl-1 text-xs text-[var(--text)]">
+      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--info-soft)] text-[var(--info-text)]">
+        <Users className="h-3 w-3" />
+      </span>
+      <span className="max-w-[160px] truncate">{group.name}</span>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[var(--text-3)] hover:bg-[var(--fill-hover)] hover:text-[var(--danger-text)]"
           aria-label="Remove"
         >
           ×

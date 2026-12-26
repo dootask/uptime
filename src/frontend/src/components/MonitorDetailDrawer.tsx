@@ -253,10 +253,10 @@ export function MonitorDetailDrawer({
                     type="button"
                     disabled={probing}
                     onClick={() => void handleProbeNow()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+                    className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 ${probing ? 'animate-spin' : ''}`}
+                      className={`h-3.5 w-3.5 shrink-0 ${probing ? 'animate-spin' : ''}`}
                     />
                     {probing ? t('probing') : t('probeNow')}
                   </button>
@@ -264,9 +264,9 @@ export function MonitorDetailDrawer({
                   <button
                     type="button"
                     onClick={() => void handleCreateTask()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
+                    className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
                   >
-                    <CheckSquare className="h-3.5 w-3.5 text-[var(--primary-text)]" />
+                    <CheckSquare className="h-3.5 w-3.5 shrink-0 text-[var(--primary-text)]" />
                     {t('createEmergencyTask')}
                   </button>
 
@@ -275,29 +275,29 @@ export function MonitorDetailDrawer({
                       <button
                         type="button"
                         onClick={() => void handleTogglePause()}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
+                        className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
                       >
                         {detail.paused ? (
-                          <Play className="h-3.5 w-3.5" />
+                          <Play className="h-3.5 w-3.5 shrink-0" />
                         ) : (
-                          <Pause className="h-3.5 w-3.5" />
+                          <Pause className="h-3.5 w-3.5 shrink-0" />
                         )}
                         {detail.paused ? t('resume') : t('pause')}
                       </button>
                       <button
                         type="button"
                         onClick={() => onEdit(detail)}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
+                        className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
                       >
-                        <Edit3 className="h-3.5 w-3.5" />
+                        <Edit3 className="h-3.5 w-3.5 shrink-0" />
                         {t('edit')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDelete()}
-                        className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--danger-soft)] px-3 text-xs font-medium text-[var(--danger-text)]"
+                        className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--danger-soft)] px-3 text-xs font-medium text-[var(--danger-text)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         {t('delete')}
                       </button>
                     </>
@@ -318,9 +318,9 @@ export function MonitorDetailDrawer({
                     <button
                       type="button"
                       onClick={() => void handleCopyPushUrl()}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                      className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
                       {t('copy')}
                     </button>
                   </div>

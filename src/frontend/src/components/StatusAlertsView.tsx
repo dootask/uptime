@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import {
   Bell,
+  Check,
   Code2,
   Copy,
   ExternalLink,
   FileSpreadsheet,
   Globe,
   ImagePlus,
+  Link2,
   Plus,
   Send,
+  Share2,
   Trash2,
   Users,
   X,
 } from 'lucide-react'
-import { UserChip } from '#/components/UptimeBadges'
+import { GroupChip, UserChip } from '#/components/UptimeBadges'
 import { AppSelect } from '#/components/ui/AppSelect'
 import {
   createStatusPageApi,
@@ -32,7 +36,10 @@ import { buildSlaReportXlsxBase64 } from '#/lib/export'
 import { useBackLayer } from '#/lib/back-intercept'
 import {
   confirmAction,
+  copyToClipboard,
   downloadDooTaskFile,
+  fetchDooTaskUsersSafe,
+  normalizeHostAvatar,
   pickDooTaskGroups,
   pickDooTaskUsers,
   showToast,
@@ -72,14 +79,10 @@ export function StatusAlertsView({
   const [loading, setLoading] = useState(true)
   const [hasLoaded, setHasLoaded] = useState(false)
 
-  // Embed preview options
-  const [embedHideHeader, setEmbedHideHeader] = useState(false)
-  const [embedTheme, setEmbedTheme] = useState<EmbedTheme>('auto')
-  const [embedLang, setEmbedLang] = useState<'' | 'zh' | 'en'>('')
-
-  // Status page modal
+  // Status page modals
   const [pageModalOpen, setPageModalOpen] = useState(false)
   const [editingPage, setEditingPage] = useState<StatusPageConfig | null>(null)
+  const [sharingPage, setSharingPage] = useState<StatusPageConfig | null>(null)
 
   // Alert saving
   const [savingAlert, setSavingAlert] = useState(false)
@@ -99,7 +102,42 @@ export function StatusAlertsView({
         fetchSettings(),
       ])
       setPages(pRes.items ?? [])
-      setSettings(sRes.settings)
+      const loadedSettings = sRes.settings
+      setSettings(loadedSettings)
+      if (loadedSettings?.recipientUsers?.length) {
+        const missingIds = loadedSettings.recipientUsers
+          .filter(
+            (u) =>
+              !normalizeHostAvatar(u.avatar) ||
+              !u.nickname ||
+              u.nickname === `用户#${u.userid}`,
+          )
+          .map((u) => u.userid)
+        if (missingIds.length > 0) {
+          void fetchDooTaskUsersSafe(missingIds).then((profiles) => {
+            if (!profiles || profiles.length === 0) return
+            const byId = new Map(profiles.map((p) => [p.userid, p]))
+            setSettings((prev) => {
+              if (!prev) return prev
+              return {
+                ...prev,
+                recipientUsers: prev.recipientUsers.map((u) => {
+                  const p = byId.get(u.userid)
+                  if (!p) return u
+                  return {
+                    ...u,
+                    nickname:
+                      !u.nickname || u.nickname === `用户#${u.userid}`
+                        ? p.nickname
+                        : u.nickname,
+                    avatar: normalizeHostAvatar(u.avatar) || p.avatar,
+                  }
+                }),
+              }
+            })
+          })
+        }
+      }
     } catch (err) {
       await showToast('error', (err as Error).message)
     } finally {
@@ -112,18 +150,6 @@ export function StatusAlertsView({
     if (!active) return
     void loadAll()
   }, [active, loadAll])
-
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://dootask'
-
-  async function copyText(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text)
-      await showToast('success', `${label}已复制`)
-    } catch {
-      await showToast('info', text)
-    }
-  }
 
   async function handleDeletePage(page: StatusPageConfig) {
     const ok = await confirmAction({
@@ -143,26 +169,29 @@ export function StatusAlertsView({
 
   async function handlePickUsers() {
     if (!settings) return
-    const picked = await pickDooTaskUsers({
+    const res = await pickDooTaskUsers({
       selected: settings.recipientUsers.map((u) => u.userid),
     })
-    if (picked === null) {
+    if (res.status === 'unsupported') {
       await showToast('info', '请在 DooTask 客户端内使用选人组件')
       return
     }
-    setSettings({ ...settings, recipientUsers: picked })
+    if (res.status === 'cancelled') return
+    setSettings({ ...settings, recipientUsers: res.users })
   }
 
   async function handlePickGroups() {
     if (!settings) return
-    const picked = await pickDooTaskGroups({
+    const res = await pickDooTaskGroups({
       selected: settings.recipientGroups.map((g) => g.dialogId),
+      existing: settings.recipientGroups,
     })
-    if (picked === null) {
+    if (res.status === 'unsupported') {
       await showToast('info', '请在 DooTask 客户端内使用选群组件')
       return
     }
-    setSettings({ ...settings, recipientGroups: picked })
+    if (res.status === 'cancelled') return
+    setSettings({ ...settings, recipientGroups: res.groups })
   }
 
   async function handleSaveSettings() {
@@ -247,160 +276,103 @@ export function StatusAlertsView({
                 setEditingPage(null)
                 setPageModalOpen(true)
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground up-hover-primary"
+              className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground up-hover-primary"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 shrink-0" />
               {t('newStatusPage')}
             </button>
           )}
         </div>
 
-        {/* iframe 嵌入全局选项 */}
-        <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-[var(--block-2)] px-3 py-2.5 text-xs">
-          <span className="font-medium text-[var(--text-2)]">
-            {t('embedSettingsTitle')}：
-          </span>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[var(--text)]">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={embedHideHeader}
-              onClick={() => setEmbedHideHeader((v) => !v)}
-              className="up-switch"
-            />
-            <span>{t('embedHideHeader')}</span>
-          </label>
-          <AppSelect
-            variant="pill"
-            value={embedTheme}
-            onValueChange={(v) => setEmbedTheme(v as EmbedTheme)}
-            className="w-[104px]"
-            options={[
-              { value: 'auto', label: t('embedThemeAuto') },
-              { value: 'light', label: t('embedThemeLight') },
-              { value: 'dark', label: t('embedThemeDark') },
-            ]}
-          />
-          <AppSelect
-            variant="pill"
-            value={embedLang}
-            onValueChange={(v) => setEmbedLang(v as '' | 'zh' | 'en')}
-            className="w-[96px]"
-            options={[
-              { value: '', label: t('embedLangAuto') },
-              { value: 'zh', label: '中文' },
-              { value: 'en', label: 'English' },
-            ]}
-          />
-        </div>
-
         <div className="space-y-2.5">
-          {pages.map((p) => {
-            const directUrl = buildPublicStatusUrl(origin, p.slug)
-            const iframeCode = buildEmbedIframeCode(origin, p.slug, {
-              hideHeader: embedHideHeader,
-              theme: embedTheme,
-              lang: embedLang,
-            })
-            return (
-              <div
-                key={p.id}
-                className="rounded-xl bg-[var(--block-2)] p-3.5 space-y-2.5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {p.logoUrl ? (
-                      <img
-                        src={p.logoUrl}
-                        alt={p.title}
-                        className="h-9 w-9 shrink-0 rounded-lg bg-[var(--block)] object-contain p-1"
-                      />
-                    ) : (
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)]">
-                        <Globe className="h-4 w-4" />
+          {pages.map((p) => (
+            <div
+              key={p.id}
+              className="space-y-2.5 rounded-xl bg-[var(--block-2)] p-3.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  {p.logoUrl ? (
+                    <img
+                      src={p.logoUrl}
+                      alt={p.title}
+                      className="h-9 w-9 shrink-0 rounded-lg bg-[var(--block)] object-contain p-1"
+                    />
+                  ) : (
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)]">
+                      <Globe className="h-4 w-4" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-[var(--text)]">
+                        {p.title}
                       </span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-[var(--text)]">
-                          {p.title}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                            p.published
-                              ? 'bg-[var(--primary-soft)] text-[var(--primary-text)]'
-                              : 'bg-[var(--fill)] text-[var(--text-3)]'
-                          }`}
-                        >
-                          {p.published ? '已发布' : '未发布'}
-                        </span>
-                      </div>
-                      <div className="truncate font-mono text-[11px] text-[var(--text-3)]">
-                        /apps/uptime/s/{p.slug}
-                        {p.groups.length > 0
-                          ? ` · 分组：${p.groups.join(' / ')}`
-                          : ' · 展示全部分组'}
-                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap ${
+                          p.published
+                            ? 'bg-[var(--primary-soft)] text-[var(--primary-text)]'
+                            : 'bg-[var(--fill)] text-[var(--text-3)]'
+                        }`}
+                      >
+                        {p.published ? '已发布' : '未发布'}
+                      </span>
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-[var(--text-3)]">
+                      /apps/uptime/s/{p.slug}
+                      {p.groups.length > 0
+                        ? ` · 分组：${p.groups.join(' / ')}`
+                        : ' · 展示全部分组'}
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <a
-                      href={`/apps/uptime/s/${encodeURIComponent(p.slug)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      {t('openPublicPage')}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => void copyText(directUrl, '状态页直链')}
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
-                    >
-                      <Copy className="h-3 w-3" />
-                      {t('copyDirectLink')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyText(iframeCode, 'iframe 嵌入代码')
-                      }
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 text-xs font-medium text-[var(--primary-text)]"
-                    >
-                      <Code2 className="h-3 w-3" />
-                      {t('copyEmbedCode')}
-                    </button>
-                    {isAdmin && (
-                      <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSharingPage(p)}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--primary-soft)] px-3 text-xs font-medium text-[var(--primary-text)] hover:bg-[var(--primary-soft-hover)]"
+                  >
+                    <Share2 className="h-3 w-3 shrink-0" />
+                    {t('shareAndEmbed')}
+                  </button>
+                  <a
+                    href={`/apps/uptime/s/${encodeURIComponent(p.slug)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                  >
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                    {t('openPublicPage')}
+                  </a>
+                  {isAdmin && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPage(p)
+                          setPageModalOpen(true)
+                        }}
+                        className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                      >
+                        {t('edit')}
+                      </button>
+                      {p.slug !== 'main' && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingPage(p)
-                            setPageModalOpen(true)
-                          }}
-                          className="inline-flex h-7 items-center rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                          onClick={() => void handleDeletePage(p)}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--danger-soft)] text-[var(--danger-text)]"
+                          aria-label={t('delete')}
                         >
-                          {t('edit')}
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
-                        {p.slug !== 'main' && (
-                          <button
-                            type="button"
-                            onClick={() => void handleDeletePage(p)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--danger-soft)] text-[var(--danger-text)]"
-                            aria-label={t('delete')}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
       </section>
 
@@ -414,14 +386,14 @@ export function StatusAlertsView({
                 {t('alertPolicySection')}
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={testingAlert}
                 onClick={() => void handleTestAlert()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill disabled:opacity-60"
+                className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3.5 text-xs font-medium text-[var(--text)] up-hover-fill disabled:opacity-60"
               >
-                <Send className="h-3.5 w-3.5" />
+                <Send className="h-3.5 w-3.5 shrink-0" />
                 {testingAlert ? '发送中…' : t('testAlertBtn')}
               </button>
               {isAdmin && (
@@ -429,7 +401,7 @@ export function StatusAlertsView({
                   type="button"
                   disabled={savingAlert}
                   onClick={() => void handleSaveSettings()}
-                  className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+                  className="inline-flex h-9 md:h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
                 >
                   {savingAlert ? '保存中…' : t('saveSettingsBtn')}
                 </button>
@@ -483,20 +455,20 @@ export function StatusAlertsView({
                   <button
                     type="button"
                     onClick={() => void handlePickUsers()}
-                    className="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                    className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
                   >
-                    <Users className="h-3 w-3" />
+                    <Users className="h-3.5 w-3.5 shrink-0" />
                     {t('pickMembers')}
                   </button>
                 )}
               </div>
-              {settings.recipientUsers.length === 0 ? (
-                <div className="text-[11px] text-[var(--text-3)]">
-                  未指定时默认发送给已配置的巡检管理员
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {settings.recipientUsers.map((u) => (
+              <div className="flex min-h-10 md:min-h-8 flex-wrap items-center gap-1.5 rounded-[10px] md:rounded-lg bg-[var(--block)] px-2.5 py-1.5">
+                {settings.recipientUsers.length === 0 ? (
+                  <span className="text-xs text-[var(--text-3)]">
+                    未指定时默认发送给已配置的巡检管理员
+                  </span>
+                ) : (
+                  settings.recipientUsers.map((u) => (
                     <UserChip
                       key={u.userid}
                       user={u}
@@ -512,9 +484,9 @@ export function StatusAlertsView({
                           : undefined
                       }
                     />
-                  ))}
-                </div>
-              )}
+                  ))
+                )}
+              </div>
             </div>
 
             {/* 告警通知群组 */}
@@ -527,51 +499,45 @@ export function StatusAlertsView({
                   <button
                     type="button"
                     onClick={() => void handlePickGroups()}
-                    className="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill"
+                    className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
                   >
-                    <Users className="h-3 w-3" />
+                    <Users className="h-3.5 w-3.5 shrink-0" />
                     {t('pickGroups')}
                   </button>
                 )}
               </div>
-              {settings.recipientGroups.length === 0 ? (
-                <div className="text-[11px] text-[var(--text-3)]">
-                  暂未绑定告警群组，可点击「选择群组」推送至运维群
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {settings.recipientGroups.map((g) => (
-                    <span
+              <div className="flex min-h-10 md:min-h-8 flex-wrap items-center gap-1.5 rounded-[10px] md:rounded-lg bg-[var(--block)] px-2.5 py-1.5">
+                {settings.recipientGroups.length === 0 ? (
+                  <span className="text-xs text-[var(--text-3)]">
+                    暂未绑定告警群组，可点击「选择群组」推送至运维群
+                  </span>
+                ) : (
+                  settings.recipientGroups.map((g) => (
+                    <GroupChip
                       key={g.dialogId}
-                      className="inline-flex items-center gap-1 rounded-full bg-[var(--fill)] px-2.5 py-1 text-xs text-[var(--text)]"
-                    >
-                      <span>{g.name}</span>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSettings({
-                              ...settings,
-                              recipientGroups: settings.recipientGroups.filter(
-                                (item) => item.dialogId !== g.dialogId,
-                              ),
-                            })
-                          }
-                          className="text-[var(--text-3)] hover:text-[var(--danger-text)]"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              )}
+                      group={g}
+                      onRemove={
+                        isAdmin
+                          ? () =>
+                              setSettings({
+                                ...settings,
+                                recipientGroups:
+                                  settings.recipientGroups.filter(
+                                    (item) => item.dialogId !== g.dialogId,
+                                  ),
+                              })
+                          : undefined
+                      }
+                    />
+                  ))
+                )}
+              </div>
             </div>
 
             {/* 可选联动 oncall 插件 */}
             <div className="space-y-2.5 rounded-xl bg-[var(--block-2)] p-3.5">
               <div className="flex items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-medium text-[var(--text)]">
                     {t('oncallSectionLabel')}
                   </div>
@@ -595,7 +561,7 @@ export function StatusAlertsView({
               </div>
               {settings.oncallEnabled && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <label className="text-[11px] text-[var(--text-2)]">
                       {t('oncallScheduleSlugLabel')}
                     </label>
@@ -612,7 +578,7 @@ export function StatusAlertsView({
                       className="up-input"
                     />
                   </div>
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <label className="text-[11px] text-[var(--text-2)]">
                       oncall 只读接口地址
                     </label>
@@ -636,7 +602,7 @@ export function StatusAlertsView({
       )}
 
       {/* 3. 月度 SLA 真 Excel 报表导出 */}
-      <section className="space-y-3 rounded-2xl bg-[var(--block)] p-4 sm:p-5">
+      <section className="min-w-0 space-y-3 rounded-2xl bg-[var(--block)] p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="h-4 w-4 text-[var(--brand)]" />
           <h2 className="text-sm font-semibold text-[var(--text)]">
@@ -644,9 +610,9 @@ export function StatusAlertsView({
           </h2>
         </div>
         <p className="text-xs text-[var(--text-2)]">{t('slaExportDesc')}</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-full space-y-1 sm:w-40">
-            <label className="text-[11px] text-[var(--text-2)]">
+        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
+          <div className="min-w-0 w-full space-y-1 sm:w-44">
+            <label className="block text-[11px] text-[var(--text-2)]">
               {t('exportStartDate')}
             </label>
             <input
@@ -656,8 +622,8 @@ export function StatusAlertsView({
               className="up-input"
             />
           </div>
-          <div className="w-full space-y-1 sm:w-40">
-            <label className="text-[11px] text-[var(--text-2)]">
+          <div className="min-w-0 w-full space-y-1 sm:w-44">
+            <label className="block text-[11px] text-[var(--text-2)]">
               {t('exportEndDate')}
             </label>
             <input
@@ -672,22 +638,28 @@ export function StatusAlertsView({
               type="button"
               disabled={exporting}
               onClick={() => void handleExport('xlsx')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 text-sm md:text-[13px] font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
               {exporting ? '生成中…' : t('exportXlsxBtn')}
             </button>
             <button
               type="button"
               disabled={exporting}
               onClick={() => void handleExport('csv')}
-              className="inline-flex h-8 items-center rounded-full bg-[var(--fill-button)] px-3.5 text-xs font-medium text-[var(--text)] up-hover-fill disabled:opacity-60"
+              className="inline-flex h-10 md:h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] up-hover-fill disabled:opacity-60"
             >
               {t('exportCsvBtn')}
             </button>
           </div>
         </div>
       </section>
+
+      {/* 公开状态页分享与嵌入弹窗（分段双 Tab：链接与二维码 / 嵌入网站 iframe） */}
+      <StatusPageShareModal
+        page={sharingPage}
+        onClose={() => setSharingPage(null)}
+      />
 
       {/* 状态页配置弹窗 */}
       <StatusPageModal
@@ -697,6 +669,305 @@ export function StatusAlertsView({
         onClose={() => setPageModalOpen(false)}
         onSaved={() => void loadAll()}
       />
+    </div>
+  )
+}
+
+type ShareTab = 'link' | 'embed'
+
+function StatusPageShareModal({
+  page,
+  onClose,
+}: {
+  page: StatusPageConfig | null
+  onClose: () => void
+}) {
+  const { t } = useLocale()
+  const open = Boolean(page)
+  const { rendered, state } = useAnimatedPresence(open, 180)
+  useBackLayer(open, onClose)
+
+  const [cachedPage, setCachedPage] = useState<StatusPageConfig | null>(page)
+  const [activeTab, setActiveTab] = useState<ShareTab>('link')
+  const [hideHeader, setHideHeader] = useState(false)
+  const [embedTheme, setEmbedTheme] = useState<EmbedTheme>('auto')
+  const [embedLang, setEmbedLang] = useState<'' | 'zh' | 'en'>('')
+  const [qrDataUrl, setQrDataUrl] = useState('')
+  const [copiedKey, setCopiedKey] = useState<'link' | 'code' | null>(null)
+
+  useEffect(() => {
+    if (page) {
+      setCachedPage(page)
+      setActiveTab('link')
+      setCopiedKey(null)
+    }
+  }, [page])
+
+  const activePage = open ? (page ?? cachedPage) : cachedPage
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://dootask'
+  const directUrl = activePage
+    ? buildPublicStatusUrl(origin, activePage.slug)
+    : ''
+  const iframeCode = activePage
+    ? buildEmbedIframeCode(origin, activePage.slug, {
+        hideHeader,
+        theme: embedTheme,
+        lang: embedLang,
+      })
+    : ''
+
+  // 退场期间冻结二维码内容，防止关闭动画抖动
+  useEffect(() => {
+    if (!open || !directUrl) return
+    let cancelled = false
+    QRCode.toDataURL(directUrl, { width: 176, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, directUrl])
+
+  if (!rendered || !activePage) return null
+
+  async function handleCopy(text: string, key: 'link' | 'code') {
+    const ok = await copyToClipboard(text)
+    if (ok) {
+      setCopiedKey(key)
+      await showToast('success', t('copied'))
+      window.setTimeout(() => setCopiedKey(null), 1800)
+    } else {
+      await showToast('info', text)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{
+        paddingTop: 'calc(var(--overlay-top, 0px) + 12px)',
+        paddingBottom: 'calc(var(--safe-area-bottom, 0px) + 12px)',
+      }}
+    >
+      <div
+        data-state={state}
+        onClick={onClose}
+        className="up-backdrop fixed inset-0 bg-[var(--mask)]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-state={state}
+        className="up-modal-panel relative z-10 flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[var(--block)]"
+        style={{
+          boxShadow: 'var(--overlay-shadow)',
+          maxHeight:
+            'calc(100dvh - 2rem - var(--overlay-top, 0px) - var(--safe-area-bottom, 0px))',
+        }}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--separator)] px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Globe className="h-4 w-4 shrink-0 text-[var(--primary-text)]" />
+            <h2 className="truncate text-[15px] font-semibold text-[var(--text)]">
+              {t('shareModalTitle')}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-2)] up-hover-fill"
+            aria-label={t('close')}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
+          {!activePage.published && (
+            <div className="rounded-xl bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning-text)]">
+              {t('shareUnpublishedHint')}
+            </div>
+          )}
+
+          {/* 分段双 Tab：链接与二维码 / 嵌入网站 (iframe) */}
+          <div
+            role="tablist"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--fill)] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'link'}
+              onClick={() => setActiveTab('link')}
+              className={`inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 text-xs font-medium transition-all ${
+                activeTab === 'link'
+                  ? 'bg-[var(--segment)] font-semibold text-[var(--text)] shadow-[var(--segment-shadow)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t('shareTabLink')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'embed'}
+              onClick={() => setActiveTab('embed')}
+              className={`inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 text-xs font-medium transition-all ${
+                activeTab === 'embed'
+                  ? 'bg-[var(--segment)] font-semibold text-[var(--text)] shadow-[var(--segment-shadow)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Code2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t('shareTabEmbed')}</span>
+            </button>
+          </div>
+
+          {activeTab === 'link' ? (
+            <div className="space-y-3.5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--text-2)]">
+                  {t('shareDirectLinkLabel')}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={directUrl}
+                    className="up-input flex-1 min-w-0 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(directUrl, 'link')}
+                    className="inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] md:rounded-lg bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary"
+                  >
+                    {copiedKey === 'link' ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{t('copyDirectLink')}</span>
+                  </button>
+                  <a
+                    href={directUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-[10px] md:rounded-lg bg-[var(--fill-button)] text-[var(--text)] up-hover-fill"
+                    title={t('openPublicPage')}
+                    aria-label={t('openPublicPage')}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3.5 rounded-xl bg-[var(--block-2)] p-3.5">
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-lg border border-[var(--separator)] bg-white p-1.5">
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt="Status Page QR Code"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="h-full w-full animate-pulse rounded bg-[var(--fill)]" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="line-clamp-2 text-sm font-medium leading-snug text-[var(--text)]">
+                    {activePage.title}
+                  </div>
+                  <div className="truncate font-mono text-[11px] text-[var(--text-3)]">
+                    /apps/uptime/s/{activePage.slug}
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--text-2)]">
+                    {t('shareQrHint')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--block-2)] px-3.5 py-2.5 text-xs">
+                <span className="font-medium text-[var(--text)]">
+                  {t('embedHideHeader')}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideHeader}
+                  onClick={() => setHideHeader((v) => !v)}
+                  className="up-switch"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-xs text-[var(--text-2)]">
+                    {t('embedTheme')}
+                  </label>
+                  <AppSelect
+                    variant="field"
+                    value={embedTheme}
+                    onValueChange={(v) => setEmbedTheme(v as EmbedTheme)}
+                    options={[
+                      { value: 'auto', label: t('embedThemeAuto') },
+                      { value: 'light', label: t('embedThemeLight') },
+                      { value: 'dark', label: t('embedThemeDark') },
+                    ]}
+                    aria-label={t('embedTheme')}
+                  />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-xs text-[var(--text-2)]">
+                    {t('embedLang')}
+                  </label>
+                  <AppSelect
+                    variant="field"
+                    value={embedLang}
+                    onValueChange={(v) => setEmbedLang(v as '' | 'zh' | 'en')}
+                    options={[
+                      { value: '', label: t('embedLangAuto') },
+                      { value: 'zh', label: '中文 (zh)' },
+                      { value: 'en', label: 'English (en)' },
+                    ]}
+                    aria-label={t('embedLang')}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-2)]">
+                    {t('embedCodeLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(iframeCode, 'code')}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--primary-soft)] px-2.5 text-xs font-medium text-[var(--primary-text)] hover:bg-[var(--primary-soft-hover)]"
+                  >
+                    {copiedKey === 'code' ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{t('copyEmbedCode')}</span>
+                  </button>
+                </div>
+                <pre className="select-all overflow-x-auto whitespace-pre-wrap break-all rounded-xl bg-[var(--block-2)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-2)]">
+                  {iframeCode}
+                </pre>
+                <p className="text-[11px] leading-relaxed text-[var(--text-3)]">
+                  {t('embedResizeHint')}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -857,7 +1128,7 @@ function StatusPageModal({
         >
           <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   路径标识 (slug) *
                 </label>
@@ -869,7 +1140,7 @@ function StatusPageModal({
                   required
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   状态页标题 *
                 </label>
@@ -919,8 +1190,8 @@ function StatusPageModal({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <label className="inline-flex h-7 cursor-pointer items-center rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <label className="inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill">
                     {uploading ? '上传中…' : '选择图片'}
                     <input
                       type="file"
@@ -937,7 +1208,7 @@ function StatusPageModal({
                         setLogoFileId(null)
                         setLogoUrl('')
                       }}
-                      className="inline-flex h-7 items-center rounded-full bg-[var(--danger-soft)] px-2.5 text-xs text-[var(--danger-text)]"
+                      className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--danger-soft)] px-2.5 text-xs text-[var(--danger-text)]"
                     >
                       移除
                     </button>
@@ -999,14 +1270,14 @@ function StatusPageModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 rounded-full bg-[var(--fill-button)] px-4 text-xs font-medium text-[var(--text)] up-hover-fill"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] up-hover-fill"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-8 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-sm md:text-[13px] font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
             >
               {saving ? '保存中…' : t('save')}
             </button>

@@ -104,7 +104,7 @@ export function IncidentsView({
             variant="pill"
             value={kindFilter}
             onValueChange={setKindFilter}
-            className="w-[120px]"
+            className="w-auto min-w-[112px]"
             options={[
               { value: 'all', label: t('incKind_all') },
               { value: 'incident', label: t('incKind_incident') },
@@ -115,7 +115,7 @@ export function IncidentsView({
             variant="pill"
             value={statusFilter}
             onValueChange={setStatusFilter}
-            className="w-[120px]"
+            className="w-auto min-w-[112px]"
             options={[
               { value: 'all', label: t('status_all') },
               { value: 'open', label: '进行中' },
@@ -130,9 +130,9 @@ export function IncidentsView({
           <button
             type="button"
             onClick={onOpenCreate}
-            className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
+            className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-3 text-xs font-medium text-[var(--text)] up-hover-fill"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             {t('newIncident')}
           </button>
         )}
@@ -359,7 +359,7 @@ function IncidentCreateModal({
         >
           <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   通告类型
                 </label>
@@ -372,7 +372,7 @@ function IncidentCreateModal({
                   ]}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   影响级别
                 </label>
@@ -418,9 +418,9 @@ function IncidentCreateModal({
             </div>
 
             {kind === 'maintenance' && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-[var(--text-2)]">
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-xs font-medium text-[var(--text-2)]">
                     计划开始时间
                   </label>
                   <input
@@ -430,8 +430,8 @@ function IncidentCreateModal({
                     className="up-input"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-[var(--text-2)]">
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-xs font-medium text-[var(--text-2)]">
                     计划结束时间
                   </label>
                   <input
@@ -461,14 +461,14 @@ function IncidentCreateModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 rounded-full bg-[var(--fill-button)] px-4 text-xs font-medium text-[var(--text)] up-hover-fill"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] up-hover-fill"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-8 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-sm md:text-[13px] font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
             >
               {saving ? '发布中…' : '发布'}
             </button>
@@ -665,18 +665,18 @@ function IncidentDetailDrawer({
               <button
                 type="button"
                 onClick={() => void handleCreateTask()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary"
+                className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground up-hover-primary"
               >
-                <CheckSquare className="h-3.5 w-3.5" />
+                <CheckSquare className="h-3.5 w-3.5 shrink-0" />
                 {t('createEmergencyTask')}
               </button>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => void handleDelete()}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--danger-soft)] px-3 text-xs font-medium text-[var(--danger-text)]"
+                  className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--danger-soft)] px-3 text-xs font-medium text-[var(--danger-text)]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
                   {t('delete')}
                 </button>
               )}
@@ -743,9 +743,9 @@ function IncidentDetailDrawer({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+                  className="inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 text-sm md:text-[13px] font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
                 >
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="h-3.5 w-3.5 shrink-0" />
                   {submitting ? '提交中…' : '发布进度'}
                 </button>
               </div>

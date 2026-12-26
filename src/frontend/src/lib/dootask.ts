@@ -250,63 +250,191 @@ export async function confirmAction(options: {
   return window.confirm(`${options.title}\n\n${options.content}`)
 }
 
-export async function pickDooTaskUsers(options?: {
-  selected?: Array<number>
-  max?: number
-}): Promise<Array<UserLite> | null> {
+export function normalizeHostAvatar(raw?: string | null): string {
+  if (!raw) return ''
+  let s = raw.trim()
+  if (!s) return ''
+  if (s.startsWith('{{RemoteURL}}/')) {
+    s = s.slice('{{RemoteURL}}'.length)
+  } else if (s.startsWith('{{RemoteURL}}')) {
+    s = `/${s.slice('{{RemoteURL}}'.length)}`
+  }
+  return s
+}
+
+export async function fetchDooTaskUsersSafe(
+  ids: Array<number>,
+): Promise<Array<UserLite> | null> {
+  const validIds = Array.from(
+    new Set(
+      ids.map((id) => Number(id)).filter((n) => Number.isFinite(n) && n > 0),
+    ),
+  )
+  if (validIds.length === 0) return []
   const tools = await getHostedTools()
   if (!tools) return null
   try {
-    const res = await tools.selectUsers({
-      selected: options?.selected,
-      max: options?.max,
-    })
-    const ids = (res.users ?? []).map((id) => Number(id)).filter((n) => n > 0)
-    if (ids.length === 0) return []
-    const profiles = await tools.fetchUsers(ids).catch(() => [])
-    const map = new Map(profiles.map((u) => [Number(u.userid), u]))
-    return ids.map((id) => {
-      const u = map.get(id)
-      return {
-        userid: id,
-        nickname: u?.nickname || `用户#${id}`,
-        email: u?.email,
-        avatar: u?.userimg,
-      }
-    })
+    const profiles = await tools.fetchUsers(validIds).catch(() => [])
+    const result: Array<UserLite> = []
+    for (const u of profiles) {
+      const uid = Number(u.userid)
+      if (!Number.isFinite(uid) || uid <= 0) continue
+      result.push({
+        userid: uid,
+        nickname: u.nickname?.trim() || `用户#${uid}`,
+        email: u.email,
+        avatar: normalizeHostAvatar(u.userimg) || undefined,
+      })
+    }
+    return result
   } catch {
-    return null
+    return []
   }
 }
 
+// Batched user profile cache for hydrating UserChip avatars via host fetchUsers
+const userProfileCache = new Map<number, UserLite | null>()
+let pendingUserIds = new Set<number>()
+let pendingResolvers: Array<{
+  id: number
+  resolve: (val: UserLite | null) => void
+}> = []
+let flushScheduled = false
+
+async function flushPendingUserProfiles(): Promise<void> {
+  flushScheduled = false
+  const ids = Array.from(pendingUserIds)
+  const resolvers = pendingResolvers
+  pendingUserIds = new Set()
+  pendingResolvers = []
+  if (ids.length === 0) return
+
+  const profiles = await fetchDooTaskUsersSafe(ids)
+  if (profiles === null) {
+    for (const r of resolvers) r.resolve(null)
+    return
+  }
+
+  const byId = new Map(profiles.map((u) => [u.userid, u]))
+  for (const id of ids) {
+    userProfileCache.set(id, byId.get(id) ?? null)
+  }
+  for (const r of resolvers) {
+    r.resolve(userProfileCache.get(r.id) ?? null)
+  }
+}
+
+export function hydrateUserProfile(userid: number): Promise<UserLite | null> {
+  if (!userid || userid <= 0) return Promise.resolve(null)
+  if (userProfileCache.has(userid)) {
+    return Promise.resolve(userProfileCache.get(userid) ?? null)
+  }
+  return new Promise((resolve) => {
+    pendingUserIds.add(userid)
+    pendingResolvers.push({ id: userid, resolve })
+    if (!flushScheduled) {
+      flushScheduled = true
+      queueMicrotask(() => {
+        void flushPendingUserProfiles()
+      })
+    }
+  })
+}
+
+export type PickUsersResult =
+  | { status: 'picked'; users: Array<UserLite> }
+  | { status: 'cancelled' }
+  | { status: 'unsupported' }
+
+export async function pickDooTaskUsers(options?: {
+  selected?: Array<number>
+  max?: number
+}): Promise<PickUsersResult> {
+  const tools = await getHostedTools()
+  if (!tools) return { status: 'unsupported' }
+  try {
+    const res = await tools.selectUsers({
+      selected: options?.selected?.filter((id) => id > 0),
+      max: options?.max,
+    })
+    const ids = (res.users ?? []).map((id) => Number(id)).filter((n) => n > 0)
+    if (ids.length === 0) return { status: 'picked', users: [] }
+    const profiles = await tools.fetchUsers(ids).catch(() => [])
+    const map = new Map(profiles.map((u) => [Number(u.userid), u]))
+    const users = ids.map((id) => {
+      const u = map.get(id)
+      const user: UserLite = {
+        userid: id,
+        nickname: u?.nickname?.trim() || `用户#${id}`,
+        email: u?.email,
+        avatar: normalizeHostAvatar(u?.userimg) || undefined,
+      }
+      if (u) userProfileCache.set(id, user)
+      return user
+    })
+    return { status: 'picked', users }
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : ''
+    if (code === 'unsupported') return { status: 'unsupported' }
+    return { status: 'cancelled' }
+  }
+}
+
+export type PickGroupsResult =
+  | { status: 'picked'; groups: Array<GroupLite> }
+  | { status: 'cancelled' }
+  | { status: 'unsupported' }
+
 export async function pickDooTaskGroups(options?: {
   selected?: Array<number>
-}): Promise<Array<GroupLite> | null> {
+  existing?: Array<GroupLite>
+}): Promise<PickGroupsResult> {
   const tools = await getHostedTools()
-  if (!tools) return null
+  if (!tools) return { status: 'unsupported' }
+  const existingMap = new Map(
+    (options?.existing ?? []).map((g) => [g.dialogId, g.name]),
+  )
   try {
     const res = await tools.selectUsers({
       includeGroups: true,
       onlyGroups: true,
-      selected: options?.selected?.map((id) => `d:${id}` as unknown as number),
+      selected: options?.selected?.filter((id) => id > 0),
     })
     const rawGroups = (res.groups ?? []) as Array<
       number | { id?: number; dialog_id?: number; name?: string }
     >
+    const seen = new Set<number>()
     const result: Array<GroupLite> = []
     for (const g of rawGroups) {
       if (typeof g === 'number' && g > 0) {
-        result.push({ dialogId: g, name: `群组 #${g}` })
+        if (seen.has(g)) continue
+        seen.add(g)
+        result.push({
+          dialogId: g,
+          name: existingMap.get(g) || `群组 #${g}`,
+        })
       } else if (g && typeof g === 'object') {
         const id = Number(g.dialog_id ?? g.id)
-        if (id > 0) {
-          result.push({ dialogId: id, name: g.name?.trim() || `群组 #${id}` })
+        if (id > 0 && !seen.has(id)) {
+          seen.add(id)
+          result.push({
+            dialogId: id,
+            name: g.name?.trim() || existingMap.get(id) || `群组 #${id}`,
+          })
         }
       }
     }
-    return result
-  } catch {
-    return null
+    return { status: 'picked', groups: result }
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : ''
+    if (code === 'unsupported') return { status: 'unsupported' }
+    return { status: 'cancelled' }
   }
 }
 
@@ -321,6 +449,29 @@ export async function openUserCardSafe(userid: number): Promise<void> {
   }
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+/**
+ * 将纯文本按行转换为安全 HTML 段落（HTML 转义后每行包 `<p>...</p>`），
+ * 符合 DooTask `addTask({ content })` 富文本要求，绝不直接传递纯文本 `\n`。
+ */
+export function textToSafeHtmlParagraphs(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) =>
+      line.length > 0 ? `<p>${escapeHtml(line)}</p>` : '<p><br></p>',
+    )
+    .join('')
+}
+
 export async function openDooTaskAddTask(params: {
   name: string
   content: string
@@ -330,11 +481,36 @@ export async function openDooTaskAddTask(params: {
   try {
     await tools.addTask({
       name: params.name,
-      content: params.content,
+      content: params.content ? textToSafeHtmlParagraphs(params.content) : '',
     })
     return 'opened'
   } catch {
     return 'unsupported'
+  }
+}
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    ta.style.pointerEvents = 'none'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    return ok
+  } catch {
+    return false
   }
 }
 

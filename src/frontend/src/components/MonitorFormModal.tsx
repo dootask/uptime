@@ -194,7 +194,7 @@ export function MonitorFormModal({
         >
           <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   服务名称 *
                 </label>
@@ -206,7 +206,7 @@ export function MonitorFormModal({
                   required
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   所属分组
                 </label>
@@ -220,7 +220,7 @@ export function MonitorFormModal({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   巡检类型
                 </label>
@@ -235,7 +235,7 @@ export function MonitorFormModal({
                   ]}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   {type === 'heartbeat' ? '任务标识 *' : '探测目标 *'}
                 </label>
@@ -252,7 +252,7 @@ export function MonitorFormModal({
             {type === 'http' && (
               <div className="space-y-3 rounded-xl bg-[var(--block-2)] p-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <label className="text-xs font-medium text-[var(--text-2)]">
                       请求方法
                     </label>
@@ -266,7 +266,7 @@ export function MonitorFormModal({
                       ]}
                     />
                   </div>
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <label className="text-xs font-medium text-[var(--text-2)]">
                       期望状态码
                     </label>
@@ -279,7 +279,7 @@ export function MonitorFormModal({
                       className="up-input"
                     />
                   </div>
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <label className="text-xs font-medium text-[var(--text-2)]">
                       响应关键字（可选）
                     </label>
@@ -307,7 +307,7 @@ export function MonitorFormModal({
 
             {type === 'dns' && (
               <div className="grid grid-cols-1 gap-3 rounded-xl bg-[var(--block-2)] p-3 sm:grid-cols-2">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <label className="text-xs font-medium text-[var(--text-2)]">
                     记录类型
                   </label>
@@ -323,7 +323,7 @@ export function MonitorFormModal({
                     ]}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <label className="text-xs font-medium text-[var(--text-2)]">
                     期望包含值（可选）
                   </label>
@@ -343,8 +343,8 @@ export function MonitorFormModal({
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="space-y-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   巡检间隔
                 </label>
@@ -359,7 +359,7 @@ export function MonitorFormModal({
                   ]}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   超时 (ms)
                 </label>
@@ -373,7 +373,7 @@ export function MonitorFormModal({
                   className="up-input"
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <label className="text-xs font-medium text-[var(--text-2)]">
                   连续失败阈值
                 </label>
@@ -393,14 +393,14 @@ export function MonitorFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 rounded-full bg-[var(--fill-button)] px-4 text-xs font-medium text-[var(--text)] up-hover-fill"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-4 text-sm md:text-[13px] font-medium text-[var(--text)] up-hover-fill"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-8 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
+              className="h-10 md:h-8 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-sm md:text-[13px] font-medium text-primary-foreground up-hover-primary disabled:opacity-60"
             >
               {saving ? '保存中…' : t('save')}
             </button>

@@ -3,7 +3,6 @@ import {
   Activity,
   AlertOctagon,
   CheckCircle2,
-  Filter,
   Gauge,
   Pause,
   Play,
@@ -68,7 +67,6 @@ export function UptimeAppPage() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [groupFilter, setGroupFilter] = useState('all')
   const [keyword, setKeyword] = useState('')
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
 
   // Drawers & Modals
   const [selectedMonitorId, setSelectedMonitorId] = useState<string | null>(
@@ -432,59 +430,34 @@ export function UptimeAppPage() {
             </div>
           </div>
 
-          {/* 搜索与筛选条 */}
+          {/* 搜索与筛选条：移动端搜索框占满整行 w-full，筛选胶囊折行等高 h-9 md:h-8 */}
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-2 md:flex-1 md:max-w-sm">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder={t('searchMonitorsPlaceholder')}
-                  className="up-input with-icon md:rounded-full"
-                />
-                {keyword && (
-                  <button
-                    type="button"
-                    onClick={() => setKeyword('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--text-3)]"
-                    aria-label="Clear"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* 移动端折叠筛选按钮 */}
-              <button
-                type="button"
-                onClick={() => setMobileFilterOpen((v) => !v)}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-[var(--fill)] px-3 text-xs font-medium text-[var(--text)] md:hidden"
-              >
-                <Filter className="h-3.5 w-3.5" />
-                <span>{t('filterBtn')}</span>
-                {activeFilterCount > 0 && (
-                  <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
+            <div className="relative w-full md:max-w-sm md:flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
+              <input
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder={t('searchMonitorsPlaceholder')}
+                className="up-input up-input-toolbar with-icon rounded-full"
+              />
+              {keyword && (
+                <button
+                  type="button"
+                  onClick={() => setKeyword('')}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--text-3)]"
+                  aria-label="Clear"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            {/* 桌面单行筛选 / 移动端折叠展开 */}
-            <div
-              className={`${
-                mobileFilterOpen ? 'flex' : 'hidden'
-              } flex-wrap items-center gap-2 md:flex`}
-            >
+            <div className="flex flex-wrap items-center gap-2">
               <AppSelect
                 variant="pill"
                 value={groupFilter}
-                onValueChange={(v) => {
-                  setGroupFilter(v)
-                  setMobileFilterOpen(false)
-                }}
-                className="w-[116px]"
+                onValueChange={setGroupFilter}
+                className="w-auto min-w-[108px]"
                 options={[
                   { value: 'all', label: t('groupAll') },
                   ...groups.map((g) => ({ value: g, label: g })),
@@ -493,11 +466,8 @@ export function UptimeAppPage() {
               <AppSelect
                 variant="pill"
                 value={typeFilter}
-                onValueChange={(v) => {
-                  setTypeFilter(v)
-                  setMobileFilterOpen(false)
-                }}
-                className="w-[116px]"
+                onValueChange={setTypeFilter}
+                className="w-auto min-w-[108px]"
                 options={[
                   { value: 'all', label: t('type_all') },
                   { value: 'http', label: t('type_http') },
@@ -509,11 +479,8 @@ export function UptimeAppPage() {
               <AppSelect
                 variant="pill"
                 value={statusFilter}
-                onValueChange={(v) => {
-                  setStatusFilter(v)
-                  setMobileFilterOpen(false)
-                }}
-                className="w-[110px]"
+                onValueChange={setStatusFilter}
+                className="w-auto min-w-[104px]"
                 options={[
                   { value: 'all', label: t('status_all') },
                   { value: 'up', label: t('status_up') },
@@ -526,7 +493,7 @@ export function UptimeAppPage() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="h-7 rounded-full px-2.5 text-xs font-medium text-[var(--primary-text)] up-hover-fill"
+                  className="inline-flex h-9 md:h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-medium text-[var(--primary-text)] up-hover-fill"
                 >
                   {t('resetFilter')}
                 </button>
@@ -616,16 +583,16 @@ export function UptimeAppPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           disabled={probingId === m.id}
                           onClick={(e) => void handleQuickProbe(e, m)}
                           title={t('probeNow')}
-                          className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill disabled:opacity-50"
+                          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--fill-button)] px-2.5 text-xs font-medium text-[var(--text)] up-hover-fill disabled:opacity-50"
                         >
                           <RefreshCw
-                            className={`h-3.5 w-3.5 ${
+                            className={`h-3.5 w-3.5 shrink-0 ${
                               probingId === m.id ? 'animate-spin' : ''
                             }`}
                           />
@@ -638,7 +605,7 @@ export function UptimeAppPage() {
                             type="button"
                             onClick={(e) => void handleQuickTogglePause(e, m)}
                             title={m.paused ? t('resume') : t('pause')}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--fill-button)] text-[var(--text-2)] up-hover-fill"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--fill-button)] text-[var(--text-2)] up-hover-fill"
                           >
                             {m.paused ? (
                               <Play className="h-3.5 w-3.5" />
