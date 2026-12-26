@@ -233,19 +233,9 @@ export function UptimeAppPage() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
       {/* 通透无边框顶栏：左侧 28×28 主题绿图标 + 标题 + 桌面端分段胶囊轨 + 右侧主 CTA */}
-      <header
-        className="flex shrink-0 items-center gap-3 bg-transparent"
-        style={{
-          paddingTop: 'var(--capsule-top, 12px)',
-          paddingBottom: '10px',
-          paddingLeft: '16px',
-          paddingRight: 'var(--capsule-inset, 16px)',
-          minHeight:
-            'calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 10px)',
-        }}
-      >
+      <header className="up-app-header flex shrink-0 items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Activity className="h-4 w-4" />
             </span>
@@ -302,7 +292,7 @@ export function UptimeAppPage() {
       </header>
 
       {/* 窄屏一级 Tab 紧凑横排分段胶囊轨（通透无底色无底边） */}
-      <div className="bg-transparent px-4 pb-1.5 md:hidden">
+      <div className="shrink-0 bg-transparent px-4 pt-0 pb-3 md:hidden">
         <div className="flex items-center gap-0.5 rounded-xl border border-border/40 bg-muted/80 p-0.5">
           {tabs.map((item) => {
             const active = tab === item.id
@@ -331,7 +321,7 @@ export function UptimeAppPage() {
       </div>
 
       {/* 主滚动容器 */}
-      <main className="up-safe-bottom flex-1 overflow-y-auto px-4 py-4 md:px-6">
+      <main className="up-safe-bottom flex-1 overflow-y-auto px-4 pt-0 md:px-6 md:pt-4">
         <div className={tab === 'monitors' ? 'space-y-4' : 'hidden'}>
           {/* 4 张 KPI 卡片 */}
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
