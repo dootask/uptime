@@ -2,8 +2,8 @@ name:
   en: Service Uptime & Status Page
   zh: 服务巡检与状态页
 description:
-  en: Proactive HTTP/TCP/DNS/Heartbeat uptime monitoring, SSL expiry alerts, incident & maintenance management, DooTask bot & oncall integration, public 90-day SLA status page with iframe embed, and Excel (.xlsx) SLA reports.
-  zh: 企业级主动服务探活与公开状态页插件，支持 HTTP/HTTPS（含 SSL 证书到期预警）、TCP 端口、DNS 解析与 Heartbeat 心跳监控、故障事件与计划维护管理、DooTask 机器人告警与任务联动、免登录 90 天 SLA 公开状态页（支持 iframe 嵌入）及月度 Excel 报表导出。
+  en: Website and service uptime monitoring with scheduled checks, bot alerts, incidents, and public status pages.
+  zh: 网站与服务可用性监控，支持定时巡检、异常群告警、状态页与可用率统计。
 author: kuaifan
 website: https://www.dootask.com/
 github: https://github.com/dootask/uptime
