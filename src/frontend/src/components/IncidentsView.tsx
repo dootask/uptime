@@ -165,7 +165,7 @@ export function IncidentsView({
               key={inc.id}
               type="button"
               onClick={() => onSelectIncident(inc.id)}
-              className="w-full rounded-2xl bg-[var(--block)] p-4 text-left transition up-hover-block"
+              className="w-full rounded-2xl bg-[var(--block)] p-4 text-left transition up-card-hover"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-start gap-2.5">

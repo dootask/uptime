@@ -406,10 +406,10 @@ export function UptimeAppPage() {
             <button
               type="button"
               onClick={() => setStatusFilter('all')}
-              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
+              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                 statusFilter === 'all'
-                  ? 'ring-1 ring-inset ring-[var(--separator)]'
-                  : ''
+                  ? 'ring-1 ring-inset ring-[var(--separator)] up-card-hover'
+                  : 'up-card-hover'
               }`}
             >
               <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -429,10 +429,10 @@ export function UptimeAppPage() {
               onClick={() =>
                 setStatusFilter(statusFilter === 'up' ? 'all' : 'up')
               }
-              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
+              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                 statusFilter === 'up'
                   ? 'ring-2 ring-inset ring-[var(--brand)]'
-                  : ''
+                  : 'up-card-hover'
               }`}
             >
               <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -454,10 +454,10 @@ export function UptimeAppPage() {
               onClick={() =>
                 setStatusFilter(statusFilter === 'down' ? 'all' : 'down')
               }
-              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition up-hover-block ${
+              className={`rounded-2xl bg-[var(--block)] p-3.5 text-left transition ${
                 statusFilter === 'down'
                   ? 'ring-2 ring-inset ring-[var(--danger)]'
-                  : ''
+                  : 'up-card-hover'
               }`}
             >
               <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
@@ -603,7 +603,7 @@ export function UptimeAppPage() {
                       setSelectedMonitorId(m.id)
                     }
                   }}
-                  className="cursor-pointer rounded-2xl bg-[var(--block)] p-3.5 transition up-hover-block md:px-4 md:py-3.5"
+                  className="cursor-pointer rounded-2xl bg-[var(--block)] p-3.5 transition up-card-hover md:px-4 md:py-3.5"
                 >
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     {/* 左侧：状态灯 + 名称 + 类型/分组/SSL */}
