@@ -19,25 +19,27 @@ const BASE = '/apps/uptime/api'
 
 async function apiFetch<T>(
   path: string,
-  init: RequestInit & { skipAuth?: boolean } = {},
+  init: RequestInit & { skipAuth?: boolean; token?: string | null } = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers)
-  if (!init.skipAuth) {
-    const token = await getAppTokenSafe()
+  const { skipAuth, token: providedToken, ...fetchInit } = init
+  const headers = new Headers(fetchInit.headers)
+  if (!skipAuth) {
+    const token =
+      providedToken !== undefined ? providedToken : await getAppTokenSafe()
     if (token) {
       headers.set('Authorization', `Bearer ${token}`)
     }
   }
   if (
-    init.body &&
-    !(init.body instanceof FormData) &&
+    fetchInit.body &&
+    !(fetchInit.body instanceof FormData) &&
     !headers.has('Content-Type')
   ) {
     headers.set('Content-Type', 'application/json')
   }
 
   const res = await fetch(`${BASE}${path}`, {
-    ...init,
+    ...fetchInit,
     headers,
   })
 
@@ -50,16 +52,19 @@ async function apiFetch<T>(
   return data as T
 }
 
-export function fetchMe(): Promise<MeResponse> {
-  return apiFetch<MeResponse>('/me')
+export function fetchMe(token?: string | null): Promise<MeResponse> {
+  return apiFetch<MeResponse>('/me', { token })
 }
 
-export function fetchMonitors(params?: {
-  status?: string
-  type?: string
-  group?: string
-  keyword?: string
-}): Promise<{
+export function fetchMonitors(
+  params?: {
+    status?: string
+    type?: string
+    group?: string
+    keyword?: string
+  },
+  token?: string | null,
+): Promise<{
   items: Array<Monitor>
   kpi: MonitorKpi
   groups: Array<string>
@@ -70,7 +75,7 @@ export function fetchMonitors(params?: {
   if (params?.group && params.group !== 'all') qs.set('group', params.group)
   if (params?.keyword?.trim()) qs.set('keyword', params.keyword.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
-  return apiFetch(`/monitors${suffix}`)
+  return apiFetch(`/monitors${suffix}`, { token })
 }
 
 export function fetchMonitorDetail(

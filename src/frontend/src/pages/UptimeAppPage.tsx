@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertOctagon,
@@ -12,10 +12,6 @@ import {
   Server,
   X,
 } from 'lucide-react'
-import { IncidentsView } from '#/components/IncidentsView'
-import { MonitorDetailDrawer } from '#/components/MonitorDetailDrawer'
-import { MonitorFormModal } from '#/components/MonitorFormModal'
-import { StatusAlertsView } from '#/components/StatusAlertsView'
 import {
   HeartbeatStrip,
   MonitorTypePill,
@@ -29,9 +25,39 @@ import {
   probeMonitorNowApi,
   updateMonitorApi,
 } from '#/lib/api'
-import { showToast, useDooTask } from '#/lib/dootask'
+import { getAppTokenSafe, showToast } from '#/lib/dootask'
 import { useLocale } from '#/lib/i18n'
 import type { MeResponse, Monitor, MonitorKpi } from '#/lib/types'
+
+const IncidentsView = lazy(() =>
+  import('#/components/IncidentsView').then((m) => ({
+    default: m.IncidentsView,
+  })),
+)
+const StatusAlertsView = lazy(() =>
+  import('#/components/StatusAlertsView').then((m) => ({
+    default: m.StatusAlertsView,
+  })),
+)
+const MonitorDetailDrawer = lazy(() =>
+  import('#/components/MonitorDetailDrawer').then((m) => ({
+    default: m.MonitorDetailDrawer,
+  })),
+)
+const MonitorFormModal = lazy(() =>
+  import('#/components/MonitorFormModal').then((m) => ({
+    default: m.MonitorFormModal,
+  })),
+)
+
+function TabSuspenseFallback() {
+  return (
+    <div className="space-y-3">
+      <div className="h-36 animate-pulse rounded-2xl bg-[var(--block)]" />
+      <div className="h-36 animate-pulse rounded-2xl bg-[var(--block)]" />
+    </div>
+  )
+}
 
 type ActiveTab = 'monitors' | 'incidents' | 'status_alerts'
 
@@ -47,7 +73,6 @@ const EMPTY_KPI: MonitorKpi = {
 
 export function UptimeAppPage() {
   const { t } = useLocale()
-  const { status: hostStatus } = useDooTask()
 
   const [tab, setTab] = useState<ActiveTab>('monitors')
   const [me, setMe] = useState<MeResponse | null>(null)
@@ -59,6 +84,8 @@ export function UptimeAppPage() {
   const [hasLoaded, setHasLoaded] = useState(false)
   const [visitedIncidents, setVisitedIncidents] = useState(false)
   const [visitedStatusAlerts, setVisitedStatusAlerts] = useState(false)
+  const [mountedMonitorModal, setMountedMonitorModal] = useState(false)
+  const [mountedMonitorDetail, setMountedMonitorDetail] = useState(false)
   const [probingId, setProbingId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -115,26 +142,71 @@ export function UptimeAppPage() {
     }
   }, [])
 
+  const lastQueryKeyRef = useRef<string | null>(null)
+  const queryKey = `${statusFilter}|${typeFilter}|${groupFilter}|${keyword}|${refreshKey}`
+
+  // 启动即拿到 AppToken 后并行发起 /api/me 与 /api/monitors，消除初始化串行瀑布
   useEffect(() => {
-    if (hostStatus === 'loading') return
     let cancelled = false
-    void fetchMe()
-      .then((res) => {
-        if (!cancelled) {
-          setMe(res)
-          setUnresolvedCount(res.unresolvedIncidents)
+    async function bootstrap() {
+      setLoading(true)
+      try {
+        const token = await getAppTokenSafe()
+        if (cancelled) return
+        const [meResult, monitorsResult] = await Promise.allSettled([
+          fetchMe(token),
+          fetchMonitors(
+            {
+              status: 'all',
+              type: 'all',
+              group: 'all',
+              keyword: '',
+            },
+            token,
+          ),
+        ])
+        if (cancelled) return
+        if (meResult.status === 'fulfilled') {
+          setMe(meResult.value)
+          setUnresolvedCount(meResult.value.unresolvedIncidents)
         }
-      })
-      .catch(() => {})
+        if (monitorsResult.status === 'fulfilled') {
+          const res = monitorsResult.value
+          setMonitors(res.items ?? [])
+          setGroups(res.groups ?? [])
+          setKpi(res.kpi ?? EMPTY_KPI)
+          setUnresolvedCount(res.kpi?.unresolvedIncidents ?? 0)
+        } else {
+          await showToast('error', (monitorsResult.reason as Error).message)
+        }
+      } finally {
+        if (!cancelled) {
+          if (lastQueryKeyRef.current === null) {
+            lastQueryKeyRef.current = 'all|all|all||0'
+          }
+          setLoading(false)
+          setHasLoaded(true)
+        }
+      }
+    }
+    void bootstrap()
     return () => {
       cancelled = true
     }
-  }, [hostStatus])
+  }, [])
 
   useEffect(() => {
     if (tab === 'incidents') setVisitedIncidents(true)
     if (tab === 'status_alerts') setVisitedStatusAlerts(true)
   }, [tab])
+
+  useEffect(() => {
+    if (monitorModalOpen) setMountedMonitorModal(true)
+  }, [monitorModalOpen])
+
+  useEffect(() => {
+    if (selectedMonitorId) setMountedMonitorDetail(true)
+  }, [selectedMonitorId])
 
   const loadMonitors = useCallback(async () => {
     setLoading(true)
@@ -158,9 +230,15 @@ export function UptimeAppPage() {
   }, [statusFilter, typeFilter, groupFilter, keyword])
 
   useEffect(() => {
-    if (hostStatus === 'loading') return
+    if (lastQueryKeyRef.current === null && queryKey === 'all|all|all||0') {
+      return
+    }
+    if (lastQueryKeyRef.current === queryKey) {
+      return
+    }
+    lastQueryKeyRef.current = queryKey
     void loadMonitors()
-  }, [hostStatus, loadMonitors, refreshKey])
+  }, [queryKey, loadMonitors])
 
   const triggerRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1)
@@ -615,58 +693,70 @@ export function UptimeAppPage() {
 
         {(visitedIncidents || tab === 'incidents') && (
           <div className={tab === 'incidents' ? '' : 'hidden'}>
-            <IncidentsView
-              active={tab === 'incidents'}
-              monitors={monitors}
-              isAdmin={isAdmin}
-              selectedIncidentId={selectedIncidentId}
-              createOpen={incidentCreateOpen}
-              onSelectIncident={setSelectedIncidentId}
-              onCloseCreate={() => setIncidentCreateOpen(false)}
-              onOpenCreate={() => setIncidentCreateOpen(true)}
-              onUnresolvedChange={setUnresolvedCount}
-            />
+            <Suspense fallback={<TabSuspenseFallback />}>
+              <IncidentsView
+                active={tab === 'incidents'}
+                monitors={monitors}
+                isAdmin={isAdmin}
+                selectedIncidentId={selectedIncidentId}
+                createOpen={incidentCreateOpen}
+                onSelectIncident={setSelectedIncidentId}
+                onCloseCreate={() => setIncidentCreateOpen(false)}
+                onOpenCreate={() => setIncidentCreateOpen(true)}
+                onUnresolvedChange={setUnresolvedCount}
+              />
+            </Suspense>
           </div>
         )}
 
         {(visitedStatusAlerts || tab === 'status_alerts') && (
           <div className={tab === 'status_alerts' ? '' : 'hidden'}>
-            <StatusAlertsView
-              active={tab === 'status_alerts'}
-              isAdmin={isAdmin}
-              availableGroups={groups}
-            />
+            <Suspense fallback={<TabSuspenseFallback />}>
+              <StatusAlertsView
+                active={tab === 'status_alerts'}
+                isAdmin={isAdmin}
+                availableGroups={groups}
+              />
+            </Suspense>
           </div>
         )}
       </main>
 
       {/* 新建 / 编辑监控弹窗 */}
-      <MonitorFormModal
-        open={monitorModalOpen}
-        editing={editingMonitor}
-        existingGroups={groups}
-        onClose={() => {
-          setMonitorModalOpen(false)
-        }}
-        onSaved={triggerRefresh}
-      />
+      {(mountedMonitorModal || monitorModalOpen) && (
+        <Suspense fallback={null}>
+          <MonitorFormModal
+            open={monitorModalOpen}
+            editing={editingMonitor}
+            existingGroups={groups}
+            onClose={() => {
+              setMonitorModalOpen(false)
+            }}
+            onSaved={triggerRefresh}
+          />
+        </Suspense>
+      )}
 
       {/* 监控详情抽屉 */}
-      <MonitorDetailDrawer
-        monitorId={selectedMonitorId}
-        isAdmin={isAdmin}
-        onClose={() => setSelectedMonitorId(null)}
-        onEdit={(m) => {
-          setEditingMonitor(m)
-          setMonitorModalOpen(true)
-        }}
-        onChanged={triggerRefresh}
-        onSelectIncident={(incId) => {
-          setSelectedMonitorId(null)
-          setTab('incidents')
-          setSelectedIncidentId(incId)
-        }}
-      />
+      {(mountedMonitorDetail || selectedMonitorId) && (
+        <Suspense fallback={null}>
+          <MonitorDetailDrawer
+            monitorId={selectedMonitorId}
+            isAdmin={isAdmin}
+            onClose={() => setSelectedMonitorId(null)}
+            onEdit={(m) => {
+              setEditingMonitor(m)
+              setMonitorModalOpen(true)
+            }}
+            onChanged={triggerRefresh}
+            onSelectIncident={(incId) => {
+              setSelectedMonitorId(null)
+              setTab('incidents')
+              setSelectedIncidentId(incId)
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

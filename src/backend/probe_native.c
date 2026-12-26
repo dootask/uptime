@@ -762,7 +762,7 @@ static void run_probe_http_sb(int32_t is_https, const char *host, int32_t port,
         sb_append(&req_sb, pbuf);
       }
       sb_append(&req_sb,
-                "\r\nUser-Agent: DooTask-Uptime-Prober/0.1.0\r\n"
+                "\r\nUser-Agent: DooTask-Uptime-Prober/0.1.1\r\n"
                 "Accept: */*\r\n"
                 "Accept-Encoding: identity\r\n"
                 "Connection: close\r\n");

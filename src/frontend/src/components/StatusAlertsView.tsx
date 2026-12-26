@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import QRCode from 'qrcode'
 import {
   Bell,
   Check,
@@ -225,7 +224,7 @@ export function StatusAlertsView({
     try {
       if (format === 'xlsx') {
         const data = await fetchSlaExportData({ startDate, endDate })
-        const contentBase64 = buildSlaReportXlsxBase64(
+        const contentBase64 = await buildSlaReportXlsxBase64(
           data.summary ?? [],
           data.incidents ?? [],
         )
@@ -717,11 +716,15 @@ function StatusPageShareModal({
       })
     : ''
 
-  // 退场期间冻结二维码内容，防止关闭动画抖动
+  // 退场期间冻结二维码内容，防止关闭动画抖动；按需动态加载 qrcode
   useEffect(() => {
     if (!open || !directUrl) return
     let cancelled = false
-    QRCode.toDataURL(directUrl, { width: 176, margin: 1 })
+    void import('qrcode')
+      .then((mod) => {
+        const qr = mod.default ?? mod
+        return qr.toDataURL(directUrl, { width: 176, margin: 1 })
+      })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url)
       })

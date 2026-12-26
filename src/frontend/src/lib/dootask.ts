@@ -204,14 +204,22 @@ export function useDooTask(): DooTaskContextValue {
   return useContext(DooTaskContext)
 }
 
-export async function getAppTokenSafe(): Promise<string | null> {
-  const tools = await getHostedTools()
-  if (!tools) return null
-  try {
-    return await tools.getAppToken()
-  } catch {
-    return null
-  }
+let inFlightTokenPromise: Promise<string | null> | null = null
+
+export function getAppTokenSafe(): Promise<string | null> {
+  if (inFlightTokenPromise) return inFlightTokenPromise
+  inFlightTokenPromise = (async () => {
+    const tools = await getHostedTools()
+    if (!tools) return null
+    try {
+      return await tools.getAppToken()
+    } catch {
+      return null
+    }
+  })().finally(() => {
+    inFlightTokenPromise = null
+  })
+  return inFlightTokenPromise
 }
 
 export async function showToast(

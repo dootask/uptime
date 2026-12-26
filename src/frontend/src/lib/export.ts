@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx'
 import type {
   Incident,
   IncidentStatus,
@@ -54,10 +53,11 @@ const INCIDENT_STATUS_ZH: Record<IncidentStatus, string> = {
  * 2. 「故障事件明细」
  * 自动按中英文字符宽度计算 !cols 列宽。
  */
-export function buildSlaReportXlsxBase64(
+export async function buildSlaReportXlsxBase64(
   summary: Array<SlaSummaryRow>,
   incidents: Array<Incident>,
-): string {
+): Promise<string> {
+  const XLSX = await import('xlsx')
   const slaAoa: Array<Array<string | number>> = [
     [
       '监控名称',

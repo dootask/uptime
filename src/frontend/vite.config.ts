@@ -34,7 +34,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom', 'radix-ui', 'lucide-react', 'sonner'],
-          xlsx: ['xlsx'],
         },
       },
     },

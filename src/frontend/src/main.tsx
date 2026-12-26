@@ -1,11 +1,16 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Toaster } from 'sonner'
 import { DooTaskProvider, useDooTask } from '#/lib/dootask'
 import { LocaleProvider } from '#/lib/i18n'
-import { PublicStatusPage } from '#/pages/PublicStatusPage'
 import { UptimeAppPage } from '#/pages/UptimeAppPage'
 import '#/styles.css'
+
+const PublicStatusPage = lazy(() =>
+  import('#/pages/PublicStatusPage').then((m) => ({
+    default: m.PublicStatusPage,
+  })),
+)
 
 type ResolvedRoute =
   | { kind: 'workbench' }
@@ -46,7 +51,9 @@ function RootApp() {
     <LocaleProvider>
       <DooTaskProvider skipHost={isPublicPage}>
         {route.kind === 'public-status' ? (
-          <PublicStatusPage slug={route.slug} />
+          <Suspense fallback={null}>
+            <PublicStatusPage slug={route.slug} />
+          </Suspense>
         ) : (
           <UptimeAppPage />
         )}

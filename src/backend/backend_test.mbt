@@ -106,6 +106,16 @@ async fn with_test_server(
     "<!doctype html><html><body>Uptime SPA</body></html>",
   )
   @fs.write_file("\{sdir}/assets/app.js", "console.log('uptime');")
+  @fs.write_file("\{sdir}/assets/app.js.br", "FAKE_BROTLI_BYTES")
+  let sample_gz = Bytes::from_array([
+    b'\x1f', b'\x8b', b'\x08', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
+    b'\x00', b'\x03', b'\x4b', b'\xce', b'\xcf', b'\x2b', b'\xce', b'\xcf',
+    b'\x49', b'\xd5', b'\xcb', b'\xc9', b'\x4f', b'\xd7', b'\x50', b'\x2f',
+    b'\x2d', b'\x28', b'\xc9', b'\xcc', b'\x4d', b'\x55', b'\xd7', b'\xb4',
+    b'\x06', b'\x00', b'\x4f', b'\x3e', b'\x2d', b'\x06', b'\x16', b'\x00',
+    b'\x00', b'\x00',
+  ])
+  @fs.write_file("\{sdir}/assets/app.js.gz", sample_gz)
 
   let config : @uptime_server.AppConfig = {
     db_path: "\{tmp}/uptime.db",
@@ -118,7 +128,7 @@ async fn with_test_server(
     allow_private_net,
     skip_seed,
     dev_bypass_auth: false,
-    version: "0.1.0",
+    version: @uptime_server.APP_VERSION,
   }
   let app = @uptime_server.AppState::init(config)
   defer app.close()
@@ -809,8 +819,50 @@ async test "public 90-day status page sanitization, manual incident timeline, ex
     let (spa_root, spa_body) = @http.get("\{base_url}/apps/uptime/s/main")
     assert_eq(spa_root.code, 200)
     assert_true(spa_body.text().contains("Uptime SPA"))
-    let (asset_ok, _) = @http.get("\{base_url}/apps/uptime/assets/app.js")
+    let (asset_ok, asset_ok_body) = @http.get(
+      "\{base_url}/apps/uptime/assets/app.js",
+      headers=Map([(@http.CaseInsensitiveString("Accept-Encoding"), "identity")]),
+    )
     assert_eq(asset_ok.code, 200)
+    assert_eq(
+      asset_ok.headers.get(@http.CaseInsensitiveString("content-encoding")),
+      None,
+    )
+    assert_eq(asset_ok_body.text(), "console.log('uptime');")
+    let br_hdrs : Map[@http.CaseInsensitiveString, String] = Map([
+      (@http.CaseInsensitiveString("Accept-Encoding"), "gzip, br"),
+    ])
+    let (asset_br, asset_br_body) = @http.get(
+      "\{base_url}/apps/uptime/assets/app.js",
+      headers=br_hdrs,
+    )
+    assert_eq(asset_br.code, 200)
+    assert_eq(
+      asset_br.headers.get(@http.CaseInsensitiveString("content-encoding")),
+      Some("br"),
+    )
+    assert_eq(
+      asset_br.headers.get(@http.CaseInsensitiveString("vary")),
+      Some("Accept-Encoding"),
+    )
+    assert_eq(asset_br_body.text(), "FAKE_BROTLI_BYTES")
+    let gz_hdrs : Map[@http.CaseInsensitiveString, String] = Map([
+      (@http.CaseInsensitiveString("Accept-Encoding"), "br;q=0, gzip"),
+    ])
+    let (asset_gz, asset_gz_body) = @http.get(
+      "\{base_url}/apps/uptime/assets/app.js",
+      headers=gz_hdrs,
+    )
+    assert_eq(asset_gz.code, 200)
+    assert_eq(
+      asset_gz.headers.get(@http.CaseInsensitiveString("content-encoding")),
+      Some("gzip"),
+    )
+    assert_eq(
+      asset_gz.headers.get(@http.CaseInsensitiveString("vary")),
+      Some("Accept-Encoding"),
+    )
+    assert_true(asset_gz_body.binary().length() > 0)
     let (asset_404, _) = @http.get("\{base_url}/apps/uptime/assets/missing.js")
     assert_eq(asset_404.code, 404)
   })

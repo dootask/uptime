@@ -2,7 +2,7 @@
 /// Data types, configuration, and JSON helpers for DooTask Uptime MoonBit Native server.
 
 ///|
-pub const APP_VERSION : String = "0.1.0"
+pub const APP_VERSION : String = "0.1.1"
 
 ///|
 pub const DEFAULT_BOT_NAME : String = "服务巡检助手"
