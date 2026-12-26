@@ -1,6 +1,6 @@
 name = "dootask/uptime_server"
 
-version = "0.1.1"
+version = "0.1.2"
 
 description = "MoonBit 1.0 Native backend server for DooTask Uptime"
 
