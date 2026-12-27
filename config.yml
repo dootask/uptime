@@ -2,8 +2,8 @@ name:
   en: Service Uptime & Status Page
   zh: 服务巡检与状态页
 description:
-  en: Website and service uptime monitoring with scheduled checks, bot alerts, incidents, and public status pages.
-  zh: 网站与服务可用性监控，支持定时巡检、异常群告警、状态页与可用率统计。
+  en: Know the moment a site or service goes down—get chat alerts fast and share a live 90-day status page.
+  zh: 定时帮盯网站和接口，挂了第一时间群里拉警报，自带对外状态页和可用率曲线。
 author: kuaifan
 website: https://www.dootask.com/
 github: https://github.com/dootask/uptime
