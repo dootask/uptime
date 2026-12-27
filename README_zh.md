@@ -3,7 +3,10 @@
 7×24 自动巡检官网、业务系统与关键接口的在线状态，异常第一时间推送群告警，并对外提供透明的服务状态页。
 
 <!-- github-only-start -->
-![服务监控与状态页界面预览](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="服务监控与状态页界面预览" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## 核心功能

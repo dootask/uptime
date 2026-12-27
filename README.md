@@ -3,7 +3,10 @@
 Monitor websites and critical services around the clock with instant chat alerts, uptime metrics, and public status pages.
 
 <!-- github-only-start -->
-![Uptime & Status Page Preview](docs/preview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="Uptime & Status Page Preview" src="docs/preview.png">
+</picture>
 <!-- github-only-end -->
 
 ## Key Features
