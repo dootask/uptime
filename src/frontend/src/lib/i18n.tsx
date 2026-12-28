@@ -105,7 +105,7 @@ const ZH = {
   copyDirectLink: '复制直链',
   copyEmbedCode: '复制嵌入代码',
   embedCodeLabel: 'iframe 嵌入代码',
-  embedResizeHint: '高度自适应：父页面监听 message 事件，当 e.data.type === "dootask:uptime:resize" 时同步设置 iframe 高度。',
+  embedResizeHint: '高度自适应：父页面监听 message 事件，当 e.data.type === "uptime:resize" 时同步设置 iframe 高度。',
   embedSettingsTitle: 'iframe 嵌入参数',
   embedHideHeader: '隐藏顶部标题栏',
   embedTheme: '嵌入主题',
@@ -117,7 +117,7 @@ const ZH = {
   uploadLogo: '上传品牌 Logo',
   logoHint: '仅支持 PNG / JPG / WebP / GIF（≤ 2MB，严禁 SVG）',
 
-  alertPolicySection: 'DooTask 告警策略与值班联动',
+  alertPolicySection: '告警策略与值班联动',
   alertEnabledLabel: '启用故障翻转机器人推送',
   sslAlertEnabledLabel: '启用 SSL 证书到期预警（30 / 14 / 7 天）',
   recipientsLabel: '固定告警接收成员',
@@ -149,7 +149,7 @@ const ZH = {
   pubNoNotices: '近期无异常或维护通告',
   pubNotFoundTitle: '状态页不存在或未发布',
   pubNotFoundDesc: '请确认链接地址是否正确，或联系服务管理员开启公开状态页。',
-  pubPoweredBy: 'Powered by DooTask Uptime',
+  pubPoweredBy: 'Powered by Service Uptime',
 } as const
 
 const EN: Record<keyof typeof ZH, string> = {
@@ -209,7 +209,7 @@ const EN: Record<keyof typeof ZH, string> = {
   heartbeatPushUrl: 'Heartbeat Push URL (Public)',
   responseChartTitle: 'Last 30 Response Latencies (ms)',
   checkLogsTitle: 'Recent Check Logs',
-  createEmergencyTask: 'Create Task in DooTask',
+  createEmergencyTask: 'Create Follow-Up Task',
   relatedIncidentsTitle: 'Related Incidents',
   noMonitorsTitle: 'No Monitors Yet',
   noMonitorsDesc: 'Click "New Monitor" to add HTTP/HTTPS, TCP, DNS or Heartbeat monitoring.',
@@ -249,7 +249,7 @@ const EN: Record<keyof typeof ZH, string> = {
   copyDirectLink: 'Copy URL',
   copyEmbedCode: 'Copy Embed',
   embedCodeLabel: 'iframe Embed Code',
-  embedResizeHint: 'Auto-height: listen for message events with e.data.type === "dootask:uptime:resize" and apply e.data.height.',
+  embedResizeHint: 'Auto-height: listen for message events with e.data.type === "uptime:resize" and apply e.data.height.',
   embedSettingsTitle: 'iframe Embed Options',
   embedHideHeader: 'Hide Header',
   embedTheme: 'Theme',
@@ -261,7 +261,7 @@ const EN: Record<keyof typeof ZH, string> = {
   uploadLogo: 'Upload Logo',
   logoHint: 'PNG / JPG / WebP / GIF only (≤ 2MB, no SVG)',
 
-  alertPolicySection: 'DooTask Alerts & On-Call Integration',
+  alertPolicySection: 'Alert Policy & On-Call Integration',
   alertEnabledLabel: 'Push bot alert on monitor state flip',
   sslAlertEnabledLabel: 'SSL certificate expiry alerts (30 / 14 / 7 days)',
   recipientsLabel: 'Fixed Alert Recipients',
@@ -293,7 +293,7 @@ const EN: Record<keyof typeof ZH, string> = {
   pubNoNotices: 'No recent incidents or maintenance notices.',
   pubNotFoundTitle: 'Status Page Not Found',
   pubNotFoundDesc: 'Please check the link or contact the administrator.',
-  pubPoweredBy: 'Powered by DooTask Uptime',
+  pubPoweredBy: 'Powered by Service Uptime',
 }
 
 export type DictKey = keyof typeof ZH

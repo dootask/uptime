@@ -1,6 +1,6 @@
 # Service Uptime & Status Page
 
-Find out a site or service is down before customers message you. Check websites, endpoints, ports, and scheduled jobs around the clock, fire instant alerts into DooTask chats, and share a login-free public status page.
+Find out a site or service is down before customers message you. Check websites, endpoints, ports, and scheduled jobs around the clock, fire instant alerts into team chats, and share a login-free public status page.
 
 <!-- github-only-start -->
 <picture>
@@ -12,10 +12,10 @@ Find out a site or service is down before customers message you. Check websites,
 ## Key Features
 
 - **Active Checks & Heartbeats, Public or Internal**: Run scheduled checks on websites, service endpoints, ports, and domain resolution with custom intervals, timeouts, and keyword validation—or watch background scripts via heartbeat check-ins, including internal company systems.
-- **Anti-Flap Chat Alerts & Recovery Notices**: Require multiple consecutive failures before alerting so brief network blips do not spam the team. Real outages send an alert card straight to your DooTask chat or leads, followed by an automatic recovery notice and exact downtime calculation.
+- **Anti-Flap Chat Alerts & Recovery Notices**: Require multiple consecutive failures before alerting so brief network blips do not spam the team. Real outages send an alert card straight to your group chat or leads, followed by an automatic recovery notice and exact downtime calculation.
 - **Certificate Expiry Warnings**: Keep watch on website security certificates automatically and send staged reminders 30, 14, and 7 days before expiry so nothing breaks overnight from a forgotten renewal.
 - **Public Status Page & Incident Timelines**: Publish a login-free 90-day uptime and latency page with your own brand logo, or embed it inside your website. During incidents or planned maintenance, post clear timeline updates (Investigating → Identified → Monitoring → Resolved) so customers stay informed without flooding support.
-- **One-Click Follow-Up Tasks & Monthly Reports**: Turn major outages into DooTask postmortem tasks in one click, see unresolved incidents right on the app badge, and export monthly two-sheet Excel availability reports for reviews or client reporting.
+- **One-Click Follow-Up Tasks & Monthly Reports**: Turn major outages into postmortem tasks in one click, see unresolved incidents right on the app badge, and export monthly two-sheet Excel availability reports for reviews or client reporting.
 
 ## Ideal For
 
@@ -25,9 +25,9 @@ Find out a site or service is down before customers message you. Check websites,
 
 ## Quick Start
 
-1. Open **Service Uptime & Status Page** from DooTask's left **Apps** menu, click **New Monitor** in **Overview**, and enter your target address, check interval, and failure threshold.
+1. Open **Service Uptime & Status Page** from the left **Apps** menu, click **New Monitor** in **Overview**, and enter your target address, check interval, and failure threshold.
 2. Switch to **Status Page & Alerts** to pick alert recipients or chats, send a test alert, and copy your public status page link or embed snippet.
-3. Use **Incidents & Maintenance** to post live updates during outages or planned work, and convert major incidents into DooTask tasks for follow-up.
+3. Use **Incidents & Maintenance** to post live updates during outages or planned work, and convert major incidents into follow-up tasks.
 
 <!-- github-only-start -->
 ---

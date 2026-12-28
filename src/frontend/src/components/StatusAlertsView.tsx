@@ -172,7 +172,7 @@ export function StatusAlertsView({
       selected: settings.recipientUsers.map((u) => u.userid),
     })
     if (res.status === 'unsupported') {
-      await showToast('info', '请在 DooTask 客户端内使用选人组件')
+      await showToast('info', '请在工作台应用内使用选人组件')
       return
     }
     if (res.status === 'cancelled') return
@@ -186,7 +186,7 @@ export function StatusAlertsView({
       existing: settings.recipientGroups,
     })
     if (res.status === 'unsupported') {
-      await showToast('info', '请在 DooTask 客户端内使用选群组件')
+      await showToast('info', '请在工作台应用内使用选群组件')
       return
     }
     if (res.status === 'cancelled') return
@@ -704,7 +704,7 @@ function StatusPageShareModal({
 
   const activePage = open ? (page ?? cachedPage) : cachedPage
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://dootask'
+    typeof window !== 'undefined' ? window.location.origin : 'https://example.com'
   const directUrl = activePage
     ? buildPublicStatusUrl(origin, activePage.slug)
     : ''

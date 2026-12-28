@@ -123,6 +123,7 @@ export function PublicStatusPage({ slug }: { slug: string }) {
 
     const postHeight = () => {
       const height = Math.ceil(el.getBoundingClientRect().height)
+      window.parent?.postMessage({ type: 'uptime:resize', height }, '*')
       window.parent?.postMessage({ type: 'dootask:uptime:resize', height }, '*')
     }
 

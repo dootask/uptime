@@ -1049,9 +1049,9 @@ pub async fn AppState::handle_request(
       res["sent"] = Json::boolean(sent)
       res["message"] = Json::string(
         if sent {
-          "测试告警已发送至您的 DooTask 对话"
+          "测试告警已发送至您的消息对话"
         } else {
-          "未检测到 DooTask 机器人通道（本地开发模式可忽略）"
+          "未检测到机器人告警通道（本地开发模式可忽略）"
         },
       )
       @plugin_kit.send_json(conn, 200, Json::object(res))

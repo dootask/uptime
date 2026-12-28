@@ -762,7 +762,7 @@ static void run_probe_http_sb(int32_t is_https, const char *host, int32_t port,
         sb_append(&req_sb, pbuf);
       }
       sb_append(&req_sb,
-                "\r\nUser-Agent: DooTask-Uptime-Prober/0.1.1\r\n"
+                "\r\nUser-Agent: Uptime-Prober/0.1.1\r\n"
                 "Accept: */*\r\n"
                 "Accept-Encoding: identity\r\n"
                 "Connection: close\r\n");
@@ -1331,7 +1331,7 @@ moonbit_bytes_t uptime_native_generate_test_cert_pem(
   const char *cn = (const char *)cn_b;
   const char *org = (const char *)org_b;
   if (!cn || cn[0] == '\0') cn = "test.local";
-  if (!org || org[0] == '\0') org = "DooTask Test CA";
+  if (!org || org[0] == '\0') org = "Uptime Test CA";
 
   EVP_PKEY *pkey = EVP_RSA_gen(2048);
   X509 *x509 = X509_new();

@@ -713,7 +713,7 @@ pub async fn AppState::send_test_alert(
   let q : Map[String, String] = Map([])
   q["tab"] = "monitors"
   let lines : Array[String] = [
-    "**【服务巡检测试告警】DooTask 机器人告警通道已连通**",
+    "**【服务巡检测试告警】机器人告警通道已连通**",
     "- **说明**：当监控项状态翻转（正常→异常 / 异常→恢复）或 HTTPS 证书进入 30 / 14 / 7 天到期阈值时，系统将自动推送告警卡片至指定成员/群组。",
     "- **角标同步**：插件菜单角标将实时反映当前未解决的故障事件数量。",
     "",

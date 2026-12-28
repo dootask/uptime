@@ -12,7 +12,7 @@ aliases:
 related_tools: []
 related_pages: [application]
 prerequisites:
-  - 已在 DooTask 应用中心打开「服务巡检」
+  - 已在工作台应用中心打开「服务巡检」
 last_verified: "0.1.0"
 ---
 

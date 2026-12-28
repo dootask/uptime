@@ -418,7 +418,7 @@ pub fn Store::seed_if_empty(self : Store) -> Unit raise @plugin_kit.ApiFail {
       "企业门户与统一登录网关",
       "核心业务",
       "http",
-      "https://www.dootask.com",
+      "https://example.com",
       "GET",
       200,
       "",

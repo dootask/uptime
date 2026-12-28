@@ -3,7 +3,7 @@ info:
   title: 服务巡检与状态页 Uptime
   version: "0.1.2"
   description: >-
-    DooTask「服务巡检与状态页（uptime）」插件接口规范，供 `doo app call` 与产品内 AI 助手调用。
+    「服务巡检与状态页（uptime）」插件接口规范，供 `doo app call` 与产品内 AI 助手调用。
 
     架构：100% MoonBit 1.0 Native 单二进制后端（含 OpenSSL TLS 证书检测 C FFI + SQLite WAL）+ React 19 Vite SPA 前端。
     鉴权说明：内部接口使用 `Authorization: Bearer <appToken>`，公开状态页、Logo 与心跳上报走 `/api/public/*`，60s 一次性下载走 `/api/downloads/*`。
@@ -290,7 +290,7 @@ paths:
   /apps/uptime/api/settings/test-alert:
     post:
       operationId: test-alert
-      summary: 发送测试告警卡片到当前用户 DooTask 私聊
+      summary: 发送测试告警卡片到当前用户消息私聊
       tags: [status-pages]
       responses:
         "200":
